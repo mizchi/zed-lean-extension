@@ -34,7 +34,9 @@ Lean ファイルにカーソルを置き、コマンドパレットで **lsp co
 
 この画面は信頼する Lean プロジェクトで開く。プロジェクトが提供したウィジェットの JavaScript をブラウザで実行する。InfoView のライブラリはローカル配信され、Zed と Lean を同じマシンで使うローカル開発向けに、接続先をループバックに限定している。Zed の言語サーバーを再起動したら、同じコマンドで開き直す。
 
-実例は [Demo.lean](tests/browser/Demo.lean)。`just test` の実行後、Zed で `tests/browser` をプロジェクトとして開くと、同じゴール、トレース、ウィジェットを手で試せる。[公式 InfoView の埋め込み仕様](https://github.com/leanprover/vscode-lean4/tree/v0.0.244/lean4-infoview)
+実例は [Demo.lean](tests/browser/Demo.lean)。`just test` の実行後、Zed で `tests/browser` をプロジェクトとして開く。Restricted Mode が表示されたら、このサンプルフォルダーを信頼して Lean サーバーを起動する。
+
+未保存の編集への追従を試すには、`#widget counter` の行にカーソルを置き、対話型 InfoView を開く。ボタンに **Count 3** と表示されたら、Zed で同じ行の `initial := 3` を `initial := 9` に書き換える。保存前に **Count 9** に変わり、ボタンをクリックすると **Count 10** になる。[公式 InfoView の埋め込み仕様](https://github.com/leanprover/vscode-lean4/tree/v0.0.244/lean4-infoview)
 
 ## Markdown ペインの表示を切り替える
 
