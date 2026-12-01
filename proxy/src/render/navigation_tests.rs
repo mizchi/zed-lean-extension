@@ -17,6 +17,8 @@ fn view<'a>(goals: &'a Goals, filters: &'a GoalFilters) -> View<'a> {
         stale: false,
         goals,
         filters,
+        show_expected_type: true,
+        show_all_messages: true,
         error: None,
         diagnostics: &[],
         interactive_diagnostics: None,

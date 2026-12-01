@@ -28,8 +28,12 @@ pub fn forward(shared: &Shared, input: impl Read) -> io::Result<()> {
                 if initialize.completions {
                     completion::announce(&mut response);
                 }
-                if initialize.view_commands {
-                    commands::announce(&mut response, shared.config.infoview);
+                if initialize.show_document || shared.config.infoview {
+                    commands::announce(
+                        &mut response,
+                        shared.config.infoview,
+                        initialize.show_document,
+                    );
                 }
                 shared.send_client(&response);
                 continue;

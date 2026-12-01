@@ -125,6 +125,8 @@ pub struct View<'a> {
     pub stale: bool,
     pub goals: &'a Goals,
     pub filters: &'a GoalFilters,
+    pub show_expected_type: bool,
+    pub show_all_messages: bool,
     /// An actual request failure, as distinct from a successful empty response.
     pub error: Option<&'a ResponseError>,
     /// All diagnostics of the file.
@@ -139,7 +141,13 @@ pub fn render(view: &View, links: &mut Links<'_>) -> String {
     let mut out = String::new();
     let messages = messages::Messages::new(view.diagnostics, view.interactive_diagnostics);
     header(&mut out, view, &messages, links);
-    let goals = goals::render(&mut out, view.goals, view.filters, links);
+    let goals = goals::render(
+        &mut out,
+        view.goals,
+        view.filters,
+        view.show_expected_type,
+        links,
+    );
     if let Some(error) = view.error {
         out.push_str("## InfoView request failed\n\n");
         code::push_code(
@@ -151,7 +159,9 @@ pub fn render(view: &View, links: &mut Links<'_>) -> String {
     if !goals && !at_cursor && !view.stale && view.error.is_none() {
         out.push_str("_No info at cursor._\n\n");
     }
-    messages.all(&mut out, links);
+    if view.show_all_messages {
+        messages.all(&mut out, links);
+    }
     if links.limited || links.references.len() == MAX_REFERENCES {
         out.push_str("_Definition lookups are limited to 32 expressions per view._\n\n");
     }
@@ -207,6 +217,8 @@ mod tests {
             stale: false,
             goals,
             filters,
+            show_expected_type: true,
+            show_all_messages: true,
             error: None,
             diagnostics: &[],
             interactive_diagnostics: None,

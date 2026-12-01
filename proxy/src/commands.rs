@@ -1,19 +1,76 @@
-//! LSP commands for opening the infoview and Unicode abbreviation reference.
+//! LSP commands exposed in Zed’s command selector.
 
 use crate::abbrev::reference;
 use crate::lsp::RequestId;
-use crate::shared::{ClientPending, Shared, log};
+use crate::shared::{ClientPending, Event, Shared, log};
 use crate::{render, uri};
 use serde_json::{Value, json};
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
-pub const SHOW_ABBREVIATIONS: &str = "Lean 4: Show Unicode Input Abbreviations";
-pub const OPEN_INFOVIEW: &str = "Lean 4: Open InfoView";
-const COMMANDS: [&str; 2] = [SHOW_ABBREVIATIONS, OPEN_INFOVIEW];
+#[derive(Clone, Copy)]
+pub enum DisplayToggle {
+    Updates,
+    ExpectedType,
+    AllMessages,
+    Types,
+    Instances,
+    Inaccessible,
+    LetValues,
+}
+
+#[derive(Clone, Copy)]
+pub enum Command {
+    ShowAbbreviations,
+    OpenInfoView,
+    Toggle(DisplayToggle),
+}
+
+const COMMANDS: &[(&str, Command)] = &[
+    (
+        "Lean 4: Show Unicode Input Abbreviations",
+        Command::ShowAbbreviations,
+    ),
+    ("Lean 4: Open InfoView", Command::OpenInfoView),
+    (
+        "Lean 4: Toggle InfoView Updates",
+        Command::Toggle(DisplayToggle::Updates),
+    ),
+    (
+        "Lean 4: Toggle Expected Type",
+        Command::Toggle(DisplayToggle::ExpectedType),
+    ),
+    (
+        "Lean 4: Toggle All Messages",
+        Command::Toggle(DisplayToggle::AllMessages),
+    ),
+    (
+        "Lean 4: Toggle Type Assumptions",
+        Command::Toggle(DisplayToggle::Types),
+    ),
+    (
+        "Lean 4: Toggle Instance Assumptions",
+        Command::Toggle(DisplayToggle::Instances),
+    ),
+    (
+        "Lean 4: Toggle Inaccessible Assumptions",
+        Command::Toggle(DisplayToggle::Inaccessible),
+    ),
+    (
+        "Lean 4: Toggle Let Values",
+        Command::Toggle(DisplayToggle::LetValues),
+    ),
+];
+
+pub fn parse(name: &str) -> Option<Command> {
+    COMMANDS
+        .iter()
+        .find(|(n, _)| *n == name)
+        .map(|(_, cmd)| *cmd)
+}
 
 /// Append our commands while preserving Lean's commands and provider options.
-pub fn announce(response: &mut Value, infoview: bool) {
+pub fn announce(response: &mut Value, infoview: bool, show_document: bool) {
     let Some(capabilities) = response
         .pointer_mut("/result/capabilities")
         .and_then(Value::as_object_mut)
@@ -28,36 +85,38 @@ pub fn announce(response: &mut Value, infoview: bool) {
     };
     let commands = provider.entry("commands").or_insert_with(|| json!([]));
     if let Some(commands) = commands.as_array_mut() {
-        for command in COMMANDS {
-            if command == OPEN_INFOVIEW && !infoview {
-                continue;
-            }
-            if !commands.iter().any(|existing| existing == command) {
-                commands.push(json!(command));
+        for &(name, command) in COMMANDS {
+            let supported = match command {
+                Command::ShowAbbreviations => show_document,
+                Command::OpenInfoView => show_document && infoview,
+                Command::Toggle(_) => infoview,
+            };
+            if supported && !commands.iter().any(|existing| existing == name) {
+                commands.push(json!(name));
             }
         }
     }
 }
 
-pub fn is_ours(command: &str) -> bool {
-    COMMANDS.contains(&command)
-}
-
-pub fn execute(shared: &Shared, id: &Value, command: &str, show_document: bool) {
-    if !show_document {
-        fail(
-            shared,
-            id,
-            "The client does not support window/showDocument",
-        );
+pub fn execute(shared: &Shared, id: &Value, command: Command, show_document: bool) {
+    if !matches!(command, Command::ShowAbbreviations) && !shared.config.infoview {
+        fail(shared, id, "InfoView is disabled; enable infoview.enabled");
         return;
     }
     let path = match command {
-        OPEN_INFOVIEW => {
-            if !shared.config.infoview {
-                fail(shared, id, "InfoView is disabled; enable infoview.enabled");
-                return;
-            }
+        Command::Toggle(toggle) => {
+            shared.event(Event::ToggleDisplay(toggle, RequestId::of(id)));
+            return;
+        }
+        _ if !show_document => {
+            fail(
+                shared,
+                id,
+                "The client does not support window/showDocument",
+            );
+            return;
+        }
+        Command::OpenInfoView => {
             let path = &shared.config.goals_file;
             if let Err(error) = ensure_infoview(path) {
                 fail(
@@ -69,14 +128,13 @@ pub fn execute(shared: &Shared, id: &Value, command: &str, show_document: bool) 
             }
             path.clone()
         }
-        SHOW_ABBREVIATIONS => match reference::prepare(shared) {
+        Command::ShowAbbreviations => match reference::prepare(shared) {
             Ok(path) => path,
             Err(error) => {
                 fail(shared, id, &error.to_string());
                 return;
             }
         },
-        _ => return,
     };
     // Complete the command only after the editor reports whether opening worked.
     shared.request_client_with(
@@ -162,7 +220,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn announces_both_commands_once_without_changing_leans_provider() {
+    fn announces_commands_once_without_changing_leans_provider() {
         for provider in [
             Value::Null,
             json!({"commands": ["lean.original"], "workDoneProgress": true}),
@@ -171,12 +229,12 @@ mod tests {
             if !provider.is_null() {
                 response["result"]["capabilities"]["executeCommandProvider"] = provider.clone();
             }
-            announce(&mut response, true);
-            announce(&mut response, true);
+            announce(&mut response, true, true);
+            announce(&mut response, true, true);
             let commands = response["result"]["capabilities"]["executeCommandProvider"]["commands"]
                 .as_array()
                 .unwrap();
-            for command in COMMANDS {
+            for &(command, _) in COMMANDS {
                 assert_eq!(commands.iter().filter(|c| *c == command).count(), 1);
             }
             assert_eq!(response["result"]["capabilities"]["hoverProvider"], true);
@@ -189,7 +247,7 @@ mod tests {
             }
         }
         let mut failed = json!({"error": {"code": -32603}});
-        announce(&mut failed, true);
+        announce(&mut failed, true, true);
         assert!(failed.get("result").is_none());
     }
 }

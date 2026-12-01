@@ -1,7 +1,8 @@
 //! Cursor-following InfoView backend. RPC results keep their reference leases
 //! until the displayed snapshot is replaced; Markdown is one consumer of the data.
 
-use crate::infoview::{self, Goals, InteractiveDiagnostic, TermGoal};
+use crate::commands::DisplayToggle;
+use crate::infoview::{self, GoalFilters, Goals, InteractiveDiagnostic, TermGoal};
 use crate::lsp::{Diagnostic, RequestId, ResponseError, ResponseResult};
 use crate::navigation;
 use crate::render;
@@ -71,6 +72,11 @@ struct Worker<'a> {
     stale: bool,
     error: Option<ResponseError>,
     term_error: Option<ResponseError>,
+    filters: GoalFilters,
+    show_expected_type: bool,
+    show_all_messages: bool,
+    /// Freeze rendered text only. Live RPC references remain owned by the current target.
+    paused_markdown: Option<String>,
     last_written: String,
 }
 
@@ -147,6 +153,10 @@ impl<'a> Worker<'a> {
             stale: false,
             error: None,
             term_error: None,
+            filters: shared.config.goal_filters,
+            show_expected_type: true,
+            show_all_messages: true,
+            paused_markdown: None,
             last_written: String::new(),
         }
     }
@@ -156,6 +166,38 @@ impl<'a> Worker<'a> {
         self.sync_target();
         match event {
             Event::Cursor => {}
+            Event::ToggleDisplay(toggle, id) => {
+                match toggle {
+                    DisplayToggle::Updates => {
+                        if self.paused_markdown.take().is_none() {
+                            let visible = if self.last_written.is_empty() {
+                                render::PLACEHOLDER
+                            } else {
+                                &self.last_written
+                            };
+                            self.paused_markdown =
+                                Some(format!("**InfoView paused**\n\n{visible}"));
+                        }
+                    }
+                    DisplayToggle::ExpectedType => {
+                        self.show_expected_type = !self.show_expected_type
+                    }
+                    DisplayToggle::AllMessages => self.show_all_messages = !self.show_all_messages,
+                    DisplayToggle::Types => self.filters.show_types = !self.filters.show_types,
+                    DisplayToggle::Instances => {
+                        self.filters.show_instances = !self.filters.show_instances
+                    }
+                    DisplayToggle::Inaccessible => {
+                        self.filters.show_inaccessible = !self.filters.show_inaccessible
+                    }
+                    DisplayToggle::LetValues => {
+                        self.filters.show_let_values = !self.filters.show_let_values
+                    }
+                }
+                self.write();
+                self.shared
+                    .send_client(&json!({"jsonrpc": "2.0", "id": id.to_value(), "result": null}));
+            }
             Event::Changed { uri } => {
                 self.stopped_uri = self.stopped_uri.take().filter(|stopped| stopped != &uri);
                 let version = self
@@ -867,7 +909,7 @@ impl<'a> Worker<'a> {
                 "error": self.error,
                 "termError": self.term_error,
             "elaborating": self.target.as_ref().and_then(|target| self.elaborating.get(&target.cursor.uri)),
-            "filters": self.shared.config.goal_filters,
+            "filters": self.filters,
             "capabilities": {
                     "inspect": self.session.is_some() && !self.stale && !self.stopped && self.error.is_none(),
                     "navigate": self.session.is_some() && !self.stale && !self.stopped && self.error.is_none(),
@@ -880,6 +922,12 @@ impl<'a> Worker<'a> {
                 self.session.clone(),
                 snapshot,
             );
+        }
+        if let Some(frozen) = &self.paused_markdown {
+            if frozen != &self.last_written {
+                self.persist(frozen.clone());
+            }
+            return;
         }
         // Clone only buffers needed for links, and release the editor-state lock
         // before rendering. Unopened targets use a line-only link, avoiding disk
@@ -920,7 +968,9 @@ impl<'a> Worker<'a> {
                         elaborating: self.elaborating.get(&cursor.uri).copied(),
                         stale: self.stale,
                         goals: &self.shown,
-                        filters: &self.shared.config.goal_filters,
+                        filters: &self.filters,
+                        show_expected_type: self.show_expected_type,
+                        show_all_messages: self.show_all_messages,
                         error,
                         diagnostics,
                         interactive_diagnostics: self.interactive_diagnostics.as_deref(),
@@ -941,6 +991,10 @@ impl<'a> Worker<'a> {
             self.navigation
                 .update(self.shared, target, session, references);
         }
+        self.persist(text);
+    }
+
+    fn persist(&mut self, text: String) {
         self.write_at = None;
         if text != self.last_written {
             if write_file(&self.shared.config.goals_file, &text) {

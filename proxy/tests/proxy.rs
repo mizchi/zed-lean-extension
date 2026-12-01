@@ -943,6 +943,23 @@ fn unicode_hover_hints_preserve_native_content_and_respect_feature_switches() {
 const SHOW_ABBREVIATIONS: &str = "Lean 4: Show Unicode Input Abbreviations";
 const OPEN_INFOVIEW: &str = "Lean 4: Open InfoView";
 
+fn expected_commands(show_document: bool) -> Vec<&'static str> {
+    let mut commands = vec!["lean.original"];
+    if show_document {
+        commands.extend([SHOW_ABBREVIATIONS, OPEN_INFOVIEW]);
+    }
+    commands.extend([
+        "Lean 4: Toggle InfoView Updates",
+        "Lean 4: Toggle Expected Type",
+        "Lean 4: Toggle All Messages",
+        "Lean 4: Toggle Type Assumptions",
+        "Lean 4: Toggle Instance Assumptions",
+        "Lean 4: Toggle Inaccessible Assumptions",
+        "Lean 4: Toggle Let Values",
+    ]);
+    commands
+}
+
 fn execute_command(id: Value, command: &str) -> Value {
     json!({"jsonrpc": "2.0", "id": id, "method": "workspace/executeCommand", "params": {"command": command}})
 }
@@ -969,7 +986,7 @@ fn opens_infoview_on_command_without_auto_open_and_preserves_existing_goals() {
             &initialized.iter().find(|m| m["id"] == 1).unwrap()["result"]["capabilities"];
         assert_eq!(
             capabilities["executeCommandProvider"]["commands"],
-            json!(["lean.original", SHOW_ABBREVIATIONS, OPEN_INFOVIEW])
+            json!(expected_commands(true))
         );
         assert!(
             !initialized
@@ -1084,7 +1101,7 @@ fn opens_the_complete_reference_on_demand_and_preserves_lean_commands() {
         assert_eq!(
             capabilities["executeCommandProvider"],
             json!({
-                "commands": ["lean.original", SHOW_ABBREVIATIONS, OPEN_INFOVIEW], "workDoneProgress": true,
+                "commands": expected_commands(true), "workDoneProgress": true,
             })
         );
         assert_eq!(
@@ -1168,7 +1185,7 @@ fn opens_the_complete_reference_on_demand_and_preserves_lean_commands() {
 }
 
 #[test]
-fn view_commands_are_not_advertised_without_show_document_support() {
+fn only_display_toggles_are_advertised_without_show_document_support() {
     let dir = temp_dir("reference-unsupported");
     let mut config = Config::new(dir.join("InfoView.md"));
     config.auto_open = false;
@@ -1183,7 +1200,7 @@ fn view_commands_are_not_advertised_without_show_document_support() {
     let received = proxy.receive_until(|r| (1..=3).all(|id| r.iter().any(|m| m["id"] == id)));
     assert_eq!(
         received.iter().find(|m| m["id"] == 1).unwrap()["result"]["capabilities"]["executeCommandProvider"],
-        json!({"commands": ["lean.original"], "workDoneProgress": true})
+        json!({"commands": expected_commands(false), "workDoneProgress": true})
     );
     for id in [2, 3] {
         assert!(

@@ -71,12 +71,23 @@ class PreviewTest(unittest.TestCase):
                             send(id=msg["id"], result={"success": True})
                             opened = True
                         if predicate(msg):
-                            return
+                            return msg
                     self.fail(preview.read_text() if preview.exists() else "no preview")
 
                 doc = {"uri": source.as_uri()}
                 body = "example (p : Prop) : p → p := by\n  intro hp\n  exact hp\n\n#eval 6 * 7\n"
 
+                body += """
+example (α : Type) [inst : Inhabited α] : α := by
+  let witness : α := default
+  exact witness
+
+def checked : Nat := 17
+
+example : ∀ (_ : Nat), True := by
+  intro
+  trivial
+"""
                 if use_lake:
                     body = "import Fixture\n" + body.replace("6 * 7", "six * 7")
                 offset = int(use_lake)
@@ -94,6 +105,25 @@ class PreviewTest(unittest.TestCase):
                     send(id=request, method="textDocument/documentHighlight",
                          params={"textDocument": doc, "position": {"line": line, "character": character}})
 
+                def toggle(name):
+                    command = "Lean 4: Toggle " + name
+                    self.assertIn(command, commands)
+                    send(id=command, method="workspace/executeCommand", params={"command": command})
+                    reply = wait_for(lambda m: m.get("id") == command)
+                    self.assertIn("result", reply)
+
+                def select(text):
+                    lines = body.splitlines()
+                    line = next(i for i, content in enumerate(lines) if text in content)
+                    cursor(line - offset, lines[line].index(text), "select-" + text)
+
+                def check_visibility(name, visible):
+                    wait_for(lambda _: rendered(visible))
+                    toggle(name)
+                    wait_for(lambda _: rendered("Draft.lean:") and not rendered(visible))
+                    toggle(name)
+                    wait_for(lambda _: rendered(visible))
+
                 def rendered(*pieces):
                     content = preview.read_text() if preview.exists() else ""
                     return all(piece in content for piece in pieces)
@@ -103,21 +133,46 @@ class PreviewTest(unittest.TestCase):
                         "processId": None, "rootUri": root.as_uri(),
                         "capabilities": {"window": {"showDocument": {"support": True}}},
                     })
-                    wait_for(lambda m: m.get("id") == 1 and "result" in m)
+                    init = wait_for(lambda m: m.get("id") == 1 and "result" in m)
+                    commands = init["result"]["capabilities"]["executeCommandProvider"]["commands"]
+                    self.assertIn("Lean 4: Toggle InfoView Updates", commands)
                     send(method="initialized", params={})
                     send(method="textDocument/didOpen", params={"textDocument": {
                         **doc, "languageId": "lean4", "version": 1, "text": body,
                     }})
                     cursor(1, 2, 2)
                     wait_for(lambda _: rendered("⊢ p → p", "\n42\n```"))
+                    select("exact witness")
+                    for name, visible in [("Type Assumptions", "α : Type"), ("Instance Assumptions", "inst : Inhabited α"),
+                                          ("Let Values", "witness : α := ")]:
+                        check_visibility(name, visible)
+                    select("trivial")
+                    check_visibility("Inaccessible Assumptions", "✝")
+                    select("17")
+                    check_visibility("Expected Type", "## Expected type")
+                    check_visibility("All Messages", "## All messages")
+                    select("#eval")
+                    wait_for(lambda _: rendered("## Messages", "## All messages", "\n42\n```"))
+                    toggle("All Messages")
+                    wait_for(lambda _: rendered("## Messages", "\n42\n```") and not rendered("## All messages"))
+                    toggle("All Messages")
                     cursor(2, 2, 3)
                     wait_for(lambda _: rendered("hp : p", "⊢ p", "\n42\n```"))
+                    toggle("InfoView Updates")
+                    wait_for(lambda _: rendered("**InfoView paused**", "hp : p"))
+                    frozen = preview.read_text()
+                    cursor(1, 2, "move-while-paused")
                     send(method="textDocument/didChange", params={
                         "textDocument": {**doc, "version": 2},
                         "contentChanges": [edit(2, 8, "hp", "missingName"),
                                            edit(4, 6, eval_expr, "100 + 23")],
                     })
-                    wait_for(lambda _: rendered("\n123\n```", "missingName", "Unknown identifier"))
+                    wait_for(lambda m: m.get("method") == "textDocument/publishDiagnostics"
+                             and any("missingName" in d["message"] for d in m["params"]["diagnostics"]))
+                    self.assertEqual(preview.read_text(), frozen)
+                    toggle("InfoView Updates")
+                    wait_for(lambda _: rendered("⊢ p → p", "\n123\n```", "missingName", "Unknown identifier"))
+                    self.assertNotIn("**InfoView paused**", preview.read_text())
                     self.assertTrue(opened, "Zed should receive a request to open InfoView")
                     self.assertEqual(source.read_text(), "-- saved version\n")
                     send(id=4, method="shutdown", params=None)

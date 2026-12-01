@@ -64,11 +64,11 @@ pub fn forward(shared: &Shared, input: impl Read) -> io::Result<()> {
         match method {
             "initialize" => {
                 on_initialize(shared, &mut input, params);
-                if input.abbreviations.is_some() || input.show_document {
+                if input.abbreviations.is_some() || input.show_document || shared.config.infoview {
                     shared.state().initialize_request = msg.request_id().map(|id| Initialization {
                         id: RequestId::of(id),
                         completions: input.abbreviations.is_some(),
-                        view_commands: input.show_document,
+                        show_document: input.show_document,
                     });
                 }
                 if shared.config.status {
@@ -154,8 +154,10 @@ pub fn forward(shared: &Shared, input: impl Read) -> io::Result<()> {
                 }
             }
             "workspace/executeCommand" => {
-                if let Some(command) = params.get("command").and_then(Value::as_str)
-                    && commands::is_ours(command)
+                if let Some(command) = params
+                    .get("command")
+                    .and_then(Value::as_str)
+                    .and_then(commands::parse)
                 {
                     if let Some(id) = msg.request_id() {
                         commands::execute(shared, id, command, input.show_document);

@@ -11,6 +11,7 @@ pub fn render(
     out: &mut String,
     goals: &Goals,
     filters: &GoalFilters,
+    show_expected_type: bool,
     links: &mut Links<'_>,
 ) -> bool {
     let mut wrote = false;
@@ -59,7 +60,8 @@ pub fn render(
             }
         }
     }
-    if let Some(term) = &goals.term
+    if show_expected_type
+        && let Some(term) = &goals.term
         && !is_duplicate(term, goals.tactic.as_ref())
     {
         wrote = true;
@@ -254,6 +256,7 @@ mod tests {
                 term: parse_term(term, interactive).unwrap(),
             },
             &filters,
+            true,
             &mut Links::default(),
         );
         out

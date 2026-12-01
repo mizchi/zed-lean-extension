@@ -53,12 +53,13 @@ pub enum ClientPending {
 pub struct Initialization {
     pub id: RequestId,
     pub completions: bool,
-    pub view_commands: bool,
+    pub show_document: bool,
 }
 
 /// Events for the goals worker.
 pub enum Event {
     Cursor,
+    ToggleDisplay(crate::commands::DisplayToggle, RequestId),
     /// The document changed: request goals again.
     Changed {
         uri: String,
