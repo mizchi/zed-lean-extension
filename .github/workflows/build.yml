@@ -1,0 +1,141 @@
+name: Build and distribute
+
+on:
+  pull_request:
+  push:
+    branches: ['**']
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  RUSTUP_TOOLCHAIN: 1.100.0
+
+jobs:
+  extension:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install the Zed registry builder
+        env:
+          BUILDER_REV: 9ee3c503a4bbbc6b4a0f8a789acca4871d773223
+          BUILDER_SHA256: a6fca5ef11ff23f0ef8b03bd2453270591c9fc6c03700c3c92017e5082ada757
+        run: |
+          curl -fsSL --retry 3 "https://zed-extension-cli.nyc3.digitaloceanspaces.com/$BUILDER_REV/x86_64-unknown-linux-gnu/zed-extension" -o "$RUNNER_TEMP/zed-extension"
+          echo "$BUILDER_SHA256  $RUNNER_TEMP/zed-extension" | sha256sum --check
+          chmod +x "$RUNNER_TEMP/zed-extension"
+          rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --target wasm32-wasip2
+      - name: Build and validate the extension and grammar
+        run: |
+          mkdir -p "$RUNNER_TEMP/zed-scratch" dist
+          "$RUNNER_TEMP/zed-extension" --source-dir "$GITHUB_WORKSPACE" --scratch-dir "$RUNNER_TEMP/zed-scratch" --output-dir "$RUNNER_TEMP/zed-package"
+          cp "$RUNNER_TEMP/zed-package/archive.tar.gz" dist/lean4-extension.tar.gz
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dist-extension
+          path: dist/lean4-extension.tar.gz
+          if-no-files-found: error
+
+  runtime:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: ubuntu-24.04, platform: linux-x64 }
+          - { runner: ubuntu-24.04-arm, platform: linux-arm64 }
+          - { runner: macos-15-intel, platform: macos-x64 }
+          - { runner: macos-15, platform: macos-arm64 }
+          - { runner: windows-2025, platform: windows-x64 }
+          - { runner: windows-11-arm, platform: windows-arm64 }
+    runs-on: ${{ matrix.runner }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.13'
+      - name: Build the native helper and package the browser runtime
+        run: |
+          if [[ "$RUNNER_OS-$RUNNER_ARCH" == "Windows-ARM64" ]]; then
+            rustup set default-host aarch64-pc-windows-msvc
+          fi
+          rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal
+          npm install --global --ignore-scripts pnpm@12.23.0
+          pnpm install --frozen-lockfile
+          cargo build --release --locked --target-dir target -p lean-proxy
+          python scripts/package-runtime.py
+      - name: Unpack the artifact outside the checkout
+        shell: python
+        env:
+          PLATFORM: ${{ matrix.platform }}
+        run: |
+          import os, tarfile, tomllib
+          from pathlib import Path
+          version = tomllib.loads(Path("extension.toml").read_text())["version"]
+          stem = f"lean-infoview-{version}-{os.environ['PLATFORM']}"
+          root = Path(os.environ["RUNNER_TEMP"]) / "unpacked"
+          with tarfile.open(Path("dist") / f"{stem}.tar.gz") as archive:
+              archive.extractall(root, filter="data")
+          with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as env:
+              print(f"LEAN_INFOVIEW_RUNTIME={root / stem}", file=env)
+      - run: node tests/smoke-runtime.mjs
+      - name: Install the Lean toolchain and Chromium
+        if: matrix.platform == 'linux-x64'
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -fsSL --retry 3 https://github.com/leanprover/elan/releases/download/v4.5.0/elan-x86_64-unknown-linux-gnu.tar.gz -o elan.tar.gz
+          echo '797beeb1244d07a6887942f85b32b5c03339c5a69adbb24ffa6ca747eb6bd5e4  elan.tar.gz' | sha256sum --check
+          tar -xzf elan.tar.gz
+          ./elan-init -y --no-modify-path --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+          cd "$GITHUB_WORKSPACE"
+          pnpm exec playwright install --with-deps chromium
+      - name: Test Lean integration and the packaged interactive InfoView
+        if: matrix.platform == 'linux-x64'
+        run: |
+          lean --version
+          cargo test --locked --target-dir target -p lean-proxy
+          python -m unittest discover -s tests
+          pnpm test
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dist-${{ matrix.platform }}
+          path: dist/lean-infoview-*.tar.gz
+          if-no-files-found: error
+
+  release:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: [extension, runtime]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: dist-*
+          path: dist
+          merge-multiple: true
+      - name: Publish the tested archives for the manifest version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(python3 -c 'import tomllib; print(tomllib.load(open("extension.toml", "rb"))["version"])')
+          test "$GITHUB_REF_NAME" = "v$version"
+          cd dist
+          files=(lean4-extension.tar.gz)
+          for os in linux macos windows; do
+            for arch in x64 arm64; do
+              files+=("lean-infoview-$version-$os-$arch.tar.gz")
+            done
+          done
+          sha256sum "${files[@]}" > SHA256SUMS
+          gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes "${files[@]}" SHA256SUMS

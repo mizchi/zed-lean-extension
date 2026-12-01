@@ -2,7 +2,44 @@
 
 Zed で Lean 4 のソースを編集しながら、カーソル位置の証明ゴール、ローカル仮定、期待される型、診断、`#eval` の値を隣のペインに表示する開発拡張。未保存の変更にも追従する。
 
-## インストール
+## ビルド済みの拡張を使う
+
+Zed と elan を用意し、Zed から `lean` と `lake` を起動できるようにする。ブラウザの対話型 InfoView には Node.js 24 以降も必要。ビルド済みの配布物はソースのチェックアウト、Rust、pnpm がなくても使える。
+
+| 入手先 | ダウンロードするもの |
+| --- | --- |
+| [GitHub Releases](https://github.com/mizchi/zed-lean-extension/releases) | `lean4-extension.tar.gz`。初めて Lean ファイルを開くと、拡張が同じタグのランタイムを取得する。手動で配置する場合は下の手順を使う。 |
+| [GitHub Actions](https://github.com/mizchi/zed-lean-extension/actions/workflows/build.yml) | 成功した同じ実行の `dist-extension` と `dist-<OS>-<arch>` をダウンロードし、外側の ZIP を展開する。OS は `linux`、`macos`、`windows`、CPU は `x64`、`arm64` から選ぶ。 |
+
+この拡張と Gallery の Lean 4 は同じ ID `lean4` を使う。両方を使い分けるには別プロファイルに導入する。以下は macOS / Linux で CI の配布物を試す例。2 つの tar.gz を置いたフォルダーで実行する。
+
+```sh
+profile=$(mktemp -d)
+mkdir -p "$profile/config" "$profile/extensions/installed/lean4" "$profile/extensions/work/lean4"
+echo '{"auto_update_extensions":{"lean4":false}}' > "$profile/config/settings.json"
+tar -xzf lean4-extension.tar.gz -C "$profile/extensions/installed/lean4"
+# Apple Silicon の例。CI から取得したファイル名に合わせる
+tar -xzf lean-infoview-0.1.0-macos-arm64.tar.gz -C "$profile/extensions/work/lean4"
+zed --user-data-dir "$profile" /path/to/YourProject
+```
+
+普段使うプロファイルに入れるときは、Zed のユーザー設定で `"auto_update_extensions": {"lean4": false}` を指定し、既存の `lean4` があれば拡張一覧でアンインストールしてから Zed を終了する。下表の場所に `installed/lean4` と `work/lean4` を作り、上の例と同じ配置にして Zed を起動する。Windows でも `tar.exe -xzf <アーカイブ> -C <展開先>` が使える。CI 版を更新するときは同じ実行の本体とランタイムを組にして入れ替える。[Zed のインストール先](https://zed.dev/docs/extensions/installing-extensions)
+
+| OS | 通常の拡張ディレクトリ |
+| --- | --- |
+| macOS | `~/Library/Application Support/Zed/extensions` |
+| Linux | `$XDG_DATA_HOME/zed/extensions` または `~/.local/share/zed/extensions` |
+| Windows | `%LOCALAPPDATA%\Zed\extensions` |
+
+## CI と配布
+
+ブランチへの push、PR、手動実行で、[ワークフロー](.github/workflows/build.yml) が Zed 公式のビルダーで拡張 WASM、Tree-sitter 文法、言語設定、スニペットを一つにまとめる。各 OS・CPU のジョブではネイティブプロキシとブラウザ用依存を別のアーカイブにし、展開後に起動する。Linux x64 では実際の Lean と Chromium で対話操作も検証する。
+
+`extension.toml` と `Cargo.toml` のバージョンに対応する `v<version>` タグを push すると、すべてのビルドとテストの成功後に 7 個のアーカイブと `SHA256SUMS` が GitHub Release に載る。手元の OS 向けのランタイムは `just package-runtime` でも作れる（Python 3.11 以降）。
+
+Zed の公式 Gallery は別の配布経路。公開ソースのコミットを `zed-industries/extensions` に Git submodule として登録し、`extensions.toml` のバージョンを合わせた PR がマージされると、Zed 側でビルド・公開される。`lean4` は既存拡張が使用しているため、Gallery での配布を目指す場合は既存拡張への統合を先に相談する。[公式の公開手順](https://zed.dev/docs/extensions/publishing/publishing-guide)・[登録要件](https://zed.dev/docs/extensions/publishing/prerequisites)
+
+## 開発版をソースから入れる
 
 Zed、rustup の安定版 Rust、just、elan、Node.js 24 以降、pnpm を用意する。Zed の環境から `lean`、`lake`、`node` を起動できるようにする。
 

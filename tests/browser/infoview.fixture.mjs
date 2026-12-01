@@ -30,9 +30,7 @@ export const test = base.extend({
     await copyFile(path.join(root, 'lean-toolchain'), path.join(cwd, 'lean-toolchain'))
     await writeFile(source, '-- saved buffer\n')
     const proxy = path.join(
-      root,
-      'target',
-      'release',
+      process.env.LEAN_INFOVIEW_RUNTIME ?? path.join(root, 'target', 'release'),
       process.platform === 'win32' ? 'lean-proxy.exe' : 'lean-proxy',
     )
     const library = path.join(root, 'tests/browser/.lake/packages/proofwidgets')
@@ -44,7 +42,7 @@ export const test = base.extend({
     const child = spawn(
       process.execPath,
       [
-        path.join(root, 'interactive/host.mjs'),
+        path.join(process.env.LEAN_INFOVIEW_RUNTIME ?? root, 'interactive/host.mjs'),
         proxy,
         '--goals-file',
         path.join(cwd, 'InfoView.md'),
