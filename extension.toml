@@ -1,4 +1,4 @@
-id = "lean4"
+id = "lean4mz"
 name = "Lean 4 InfoView"
 description = "Lean 4 editing with a live proof and evaluation preview."
 version = "0.1.0"
@@ -8,7 +8,7 @@ repository = "https://github.com/mizchi/zed-lean-extension"
 languages = ["languages/lean4"]
 snippets = "snippets/lean 4.json"
 
-[language_servers.lean4-lsp]
+[language_servers.lean4mz-lsp]
 name = "Lean 4 InfoView"
 languages = ["Lean 4"]
 

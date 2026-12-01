@@ -31,11 +31,11 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/zed-scratch" dist
           "$RUNNER_TEMP/zed-extension" --source-dir "$GITHUB_WORKSPACE" --scratch-dir "$RUNNER_TEMP/zed-scratch" --output-dir "$RUNNER_TEMP/zed-package"
-          cp "$RUNNER_TEMP/zed-package/archive.tar.gz" dist/lean4-extension.tar.gz
+          cp "$RUNNER_TEMP/zed-package/archive.tar.gz" dist/lean4mz-extension.tar.gz
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: dist-extension
-          path: dist/lean4-extension.tar.gz
+          path: dist/lean4mz-extension.tar.gz
           if-no-files-found: error
 
   runtime:
@@ -131,7 +131,7 @@ jobs:
           version=$(python3 -c 'import tomllib; print(tomllib.load(open("extension.toml", "rb"))["version"])')
           test "$GITHUB_REF_NAME" = "v$version"
           cd dist
-          files=(lean4-extension.tar.gz)
+          files=(lean4mz-extension.tar.gz)
           for os in linux macos windows; do
             for arch in x64 arm64; do
               files+=("lean-infoview-$version-$os-$arch.tar.gz")
