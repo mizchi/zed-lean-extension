@@ -1,36 +1,55 @@
 # Lean 4 InfoView for Zed
 
-Zed で Lean 4 のソースを編集しながら、カーソル位置の証明ゴール、ローカル仮定、期待される型、診断、`#eval` の値を隣のペインに表示する開発拡張。未保存の変更にも追従する。
+Lean 4 の証明を書きながら、カーソル位置のゴール・仮定・期待される型・`#eval` の結果を Zed の隣のペインで読める。InfoView は未保存の編集にも追従する。
 
-## ビルド済みの拡張を使う
+![Zed の左ペインで三角数を定義し、右の InfoView で証明ゴール「⊢ triangle 4 = 10」と評価値 21 を表示している](docs/images/zed-infoview.jpg)
 
-Zed と elan を用意し、Zed から `lean` と `lake` を起動できるようにする。ブラウザの対話型 InfoView には Node.js 24 以降も必要。ビルド済みの配布物はソースのチェックアウト、Rust、pnpm がなくても使える。
+## インストール
 
-| 入手先 | ダウンロードするもの |
-| --- | --- |
-| [GitHub Releases](https://github.com/mizchi/zed-lean-extension/releases) | `lean4mz-extension.tar.gz`。初めて Lean ファイルを開くと、拡張が同じタグのランタイムを取得する。手動で配置する場合は下の手順を使う。 |
-| [GitHub Actions](https://github.com/mizchi/zed-lean-extension/actions/workflows/build.yml) | 成功した同じ実行の `dist-extension` と `dist-<OS>-<arch>` をダウンロードし、外側の ZIP を展開する。OS は `linux`、`macos`、`windows`、CPU は `x64`、`arm64` から選ぶ。 |
+Zed と [elan](https://lean-lang.org/install/) をインストールし、プロジェクトのフォルダーで `lean --version` と `lake --version` が通ることを確認する。ブラウザの対話型 InfoView を使う場合は Node.js 24 以降も用意する。
 
-この拡張の ID は `lean4mz`。Gallery の `lean4` と同じプロファイルにインストールできる。以下は macOS / Linux で CI の配布物を一時プロファイルに入れて試す例。2 つの tar.gz を置いたフォルダーで実行する。
+1. GitHub にサインインし、[Build and distribute](https://github.com/mizchi/zed-lean-extension/actions/workflows/build.yml?query=branch%3Amain) で成功した `main` の実行を開く。
+2. ページ下部の **Artifacts** から、拡張本体の `dist-extension` と、自分の環境に合うランタイムを**同じ実行**からダウンロードする。
+
+   | OS | x64（Intel / AMD） | arm64 |
+   | --- | --- | --- |
+   | macOS | `dist-macos-x64` | `dist-macos-arm64`（Apple Silicon） |
+   | Linux | `dist-linux-x64` | `dist-linux-arm64` |
+   | Windows | `dist-windows-x64` | `dist-windows-arm64` |
+
+3. それぞれの ZIP を開き、中の `lean4mz-extension.tar.gz` と `lean-infoview-…tar.gz` を同じ空のフォルダーに置く。Zed を終了し、そのフォルダーで下記のコマンドを実行する。すでに `lean4mz` を **Install Dev Extension** で入れている場合は、配布版に切り替える前にその開発版をアンインストールする。
+
+**macOS / Linux**
 
 ```sh
-profile=$(mktemp -d)
-mkdir -p "$profile/extensions/installed/lean4mz" "$profile/extensions/work/lean4mz"
-tar -xzf lean4mz-extension.tar.gz -C "$profile/extensions/installed/lean4mz"
-# Apple Silicon の例。CI から取得したファイル名に合わせる
-tar -xzf lean-infoview-0.1.0-macos-arm64.tar.gz -C "$profile/extensions/work/lean4mz"
-zed --user-data-dir "$profile" /path/to/YourProject
+case "$(uname -s)" in
+  Darwin) extensions="$HOME/Library/Application Support/Zed/extensions" ;;
+  Linux)  extensions="${XDG_DATA_HOME:-$HOME/.local/share}/zed/extensions" ;;
+esac
+mkdir -p "$extensions/installed/lean4mz" "$extensions/work/lean4mz"
+tar -xzf lean4mz-extension.tar.gz -C "$extensions/installed/lean4mz"
+tar -xzf lean-infoview-*.tar.gz -C "$extensions/work/lean4mz"
 ```
 
-普段使うプロファイルに入れるときは、下表の場所に `installed/lean4mz` と `work/lean4mz` を作り、上の例と同じ配置にして Zed を起動する。Windows でも `tar.exe -xzf <アーカイブ> -C <展開先>` が使える。CI 版を更新するときは同じ実行の本体とランタイムを組にして入れ替える。[Zed のインストール先](https://zed.dev/docs/extensions/installing-extensions)
+**Windows（PowerShell）**
 
-| OS | 通常の拡張ディレクトリ |
-| --- | --- |
-| macOS | `~/Library/Application Support/Zed/extensions` |
-| Linux | `$XDG_DATA_HOME/zed/extensions` または `~/.local/share/zed/extensions` |
-| Windows | `%LOCALAPPDATA%\Zed\extensions` |
+```powershell
+$extensions = Join-Path $env:LOCALAPPDATA 'Zed/extensions'
+$installed = Join-Path $extensions 'installed/lean4mz'
+$work = Join-Path $extensions 'work/lean4mz'
+New-Item -ItemType Directory -Force -Path $installed, $work | Out-Null
+tar.exe -xzf lean4mz-extension.tar.gz -C $installed
+$runtime = Get-Item .\lean-infoview-*.tar.gz
+tar.exe -xzf $runtime.FullName -C $work
+```
 
-両方を入れた場合は、プロジェクトの `.zed/settings.json` で使いたい言語サーバーを一つ選ぶ。下の設定はこの拡張を選ぶ。本家を使うプロジェクトでは `lean4-lsp` に替える。
+Zed で Lean プロジェクトのフォルダーを開き、`.lean` ファイルに `#eval 6 * 7` と入力する。`.lake/InfoView.md` に `42` が表示されれば導入完了。左右に並べる操作は「[左右に並べて試す](#左右に並べて試す)」を参照。
+
+タグ付きの [GitHub Release](https://github.com/mizchi/zed-lean-extension/releases) から導入するときは、本体を同じ `installed/lean4mz` に展開する。初回に同じタグのランタイムを自動取得する。CI 版を更新するときは、新しい実行の本体とランタイムを組で入れ替える。[Zed のインストール先](https://zed.dev/docs/extensions/installing-extensions)
+
+### 本家の Lean 4 拡張と使い分ける
+
+この拡張の ID は `lean4mz`。Gallery の `lean4` と同じプロファイルにインストールできる。両方を入れた場合は、プロジェクトの `.zed/settings.json` で使いたい言語サーバーを一つ選ぶ。下の設定はこの拡張を選ぶ。本家を使うプロジェクトでは `lean4-lsp` に替える。
 
 ```json
 {
@@ -79,6 +98,8 @@ Lean ファイルにカーソルを置き、コマンドパレットで **lsp co
 | 部分式の型 | ゴールに含まれる変数や式にマウスを置くと、ポップアップにその部分式の型が出る。 |
 | トレース | **All Messages** を開き、トレース行の三角をクリックする。Lean から子ノードを取得して展開する。 |
 | ProofWidgets | `#widget` や ProofWidgets4 の `#html` の行にカーソルを置く。表示された React コンポーネントのボタンや開閉項目を操作できる。 |
+
+![ブラウザの InfoView で変数 n の型 Nat を表示し、Parent trace を展開して子トレースを表示している](docs/images/interactive-infoview.png)
 
 この画面は信頼する Lean プロジェクトで開く。プロジェクトが提供したウィジェットの JavaScript をブラウザで実行する。InfoView のライブラリはローカル配信され、Zed と Lean を同じマシンで使うローカル開発向けに、接続先をループバックに限定している。Zed の言語サーバーを再起動したら、同じコマンドで開き直す。
 
