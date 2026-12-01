@@ -1,0 +1,5 @@
+/target/
+/grammars/
+/extension.wasm
+/.lake/
+__pycache__/
