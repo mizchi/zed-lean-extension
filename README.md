@@ -4,7 +4,7 @@ Zed で Lean 4 のソースを編集しながら、カーソル位置の証明�
 
 ## インストール
 
-Zed、rustup の安定版 Rust、just、elan を用意し、Zed の環境から `lean` と `lake` を起動できるようにする。
+Zed、rustup の安定版 Rust、just、elan、Node.js 24 以降、pnpm を用意する。Zed の環境から `lean`、`lake`、`node` を起動できるようにする。
 
 ```sh
 git clone https://github.com/mizchi/zed-lean-extension.git
@@ -22,7 +22,21 @@ Zed の拡張一覧で **Install Dev Extension** を選び、このリポジト�
 
 ペインを閉じた場合は Lean ファイルで **lsp command selector: toggle → Lean 4: Open InfoView** を実行するか、生成先の `.lake/InfoView.md` を開く。
 
-## 証明中に InfoView の表示を切り替える
+## 部分式の型・トレース・ProofWidgets
+
+Lean ファイルにカーソルを置き、コマンドパレットで **lsp command selector: toggle → Lean 4: Open Interactive InfoView** を選ぶ。既定ブラウザに公式 Lean InfoView が開き、Zed と同じ Lean サーバーのカーソル位置・未保存の編集を表示する。Zed 内の Markdown ペインも併用できる。
+
+| 試すこと | 操作 |
+| --- | --- |
+| 部分式の型 | ゴールに含まれる変数や式にマウスを置くと、ポップアップにその部分式の型が出る。 |
+| トレース | **All Messages** を開き、トレース行の三角をクリックする。Lean から子ノードを取得して展開する。 |
+| ProofWidgets | `#widget` や ProofWidgets4 の `#html` の行にカーソルを置く。表示された React コンポーネントのボタンや開閉項目を操作できる。 |
+
+この画面は信頼する Lean プロジェクトで開く。プロジェクトが提供したウィジェットの JavaScript をブラウザで実行する。InfoView のライブラリはローカル配信され、Zed と Lean を同じマシンで使うローカル開発向けに、接続先をループバックに限定している。Zed の言語サーバーを再起動したら、同じコマンドで開き直す。
+
+実例は [Demo.lean](tests/browser/Demo.lean)。`just test` の実行後、Zed で `tests/browser` をプロジェクトとして開くと、同じゴール、トレース、ウィジェットを手で試せる。[公式 InfoView の埋め込み仕様](https://github.com/leanprover/vscode-lean4/tree/v0.0.244/lean4-infoview)
+
+## Markdown ペインの表示を切り替える
 
 Lean ソース側にフォーカスを置き、コマンドパレットで **lsp command selector: toggle** を開く。次の名前で検索し、Enter で実行する。同じコマンドをもう一度実行すると元の表示に戻る。
 
@@ -43,15 +57,15 @@ Lean ソース側にフォーカスを置き、コマンドパレットで **lsp
 | 公式版の機能 | Zed での対応 |
 | --- | --- |
 | InfoView の一時停止・表示項目の切り替え | 上の7コマンド。Zed では表示中の Markdown 全体を一時停止する。 |
-| 複数の証明位置のピン留め | 未移植。現在の表示を一時停止する機能は利用できる。 |
-| 部分式にマウスを合わせて型を表示・トレースを展開 | RPC はプロキシに実装済み。Markdown ペインから操作する UI は未実装。 |
-| ProofWidgets の対話 UI | Lean が返した代替テキストを表示する。React ウィジェットの実行は未実装。 |
+| 複数の証明位置のピン留め | ブラウザ版のピンで固定できる。Markdown ペインは現在の表示の一時停止に対応。 |
+| 部分式にマウスを合わせて型を表示・トレースを展開 | ブラウザ版でホバーによる型表示と遅延トレースの展開に対応。 |
+| ProofWidgets の対話 UI | ブラウザ版でプロジェクトのウィジェットを実行する。Markdown ペインには代替テキストを表示する。 |
 | モジュールの import / imported-by ツリー、elan・Lake の管理画面 | 未移植。Lake プロジェクトの言語サーバーは起動できる。 |
 
 ## 実装とテスト
 
 [src/lib.rs](src/lib.rs) が Zed とネイティブの [lean-proxy](proxy) を接続する。プロジェクトルートに `lakefile.toml` または `lakefile.lean` がある場合は `lake serve --`、単独ファイルでは `lean --server` を起動する。Lake の依存モジュールを使う場合は Lake ファイルのあるフォルダーを開き、必要なライブラリを先に `lake build` する。
 
-`just test` はプロキシの Rust テストと、実際の Lean を使った [統合テスト](tests/test_preview.py) を実行する。統合テストには Python 3.9 以降を使う。サンプルとテストの Lean バージョンは [lean-toolchain](lean-toolchain) に固定している。
+`just test` はプロキシの Rust テストと、実際の Lean を使った [統合テスト](tests/test_preview.py) を実行する。統合テストには Python 3.9 以降を使う。ブラウザの E2E は Playwright の Chromium、Lean、ProofWidgets4 v0.0.120 を使う。初回は `pnpm exec playwright install chromium` で Chromium を用意する。サンプルとテストの Lean バージョンは [lean-toolchain](lean-toolchain) に固定している。
 
 プロキシ、言語設定、スニペットは [zed-lean4 の 2871cfd](https://github.com/blackbird314/zed-lean4/tree/2871cfdae996f934bf1809213e35a788d4d436ee) を取り込んだ。ライセンスは [Apache-2.0](LICENSE.txt)。

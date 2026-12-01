@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" href="data:," />
+    <title>Lean InfoView · Zed</title>
+    <link rel="stylesheet" href="/index.css" />
+    <style>
+      :root {
+        color-scheme: light dark;
+        --vscode-editor-background: Canvas;
+        --vscode-editor-foreground: CanvasText;
+        --vscode-editor-font-family: ui-monospace, monospace;
+        --vscode-font-family: system-ui, sans-serif;
+        --vscode-editorHoverWidget-background: Canvas;
+        --vscode-editorHoverWidget-foreground: CanvasText;
+        --vscode-editorHoverWidget-border: GrayText;
+        --vscode-textLink-foreground: LinkText;
+        --vscode-font-size: 14px;
+        --vscode-editor-font-size: 14px;
+      }
+      body {
+        background: Canvas;
+        color: CanvasText;
+        font:
+          14px/1.5 system-ui,
+          sans-serif;
+        margin: 0.8rem;
+      }
+      .restart-file-button {
+        display: none;
+      }
+    </style>
+    <script type="importmap">
+      {
+        "imports": {
+          "@leanprover/infoview": "/index.production.min.js",
+          "react": "/react.production.min.js",
+          "react/jsx-runtime": "/react-jsx-runtime.production.min.js",
+          "react-dom": "/react-dom.production.min.js",
+          "react-dom/client": "/react-dom.production.min.js"
+        }
+      }
+    </script>
+  </head>
+  <body>
+    <div id="status" role="status">Connecting to Zed…</div>
+    <main id="view"></main>
+    <script type="module" src="/client.js"></script>
+  </body>
+</html>

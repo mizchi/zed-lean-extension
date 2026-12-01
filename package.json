@@ -1,0 +1,16 @@
+{
+  "name": "zed-lean-interactive-infoview",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "lake -d tests/browser build ProofWidgets.Component.HtmlDisplay && playwright test"
+  },
+  "dependencies": {
+    "@leanprover/infoview": "0.15.0",
+    "vscode-jsonrpc": "8.2.1",
+    "ws": "8.23.1"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.1"
+  }
+}

@@ -72,4 +72,6 @@ Structured goals and messages collect visible expression references and show **D
 
 Links use encoded local paths relative to the Markdown file where possible. Open source buffers supply the UTF-16-to-Zed-column conversion, including unsaved edits. Unopened targets link to the definition's line without guessing its column or reading source files from disk.
 
-The current integration does not provide a GPUI window, arbitrary mouse-event callbacks for Markdown, expression popups, pinned positions, or arbitrary React widgets. Markdown navigation uses ordinary precomputed file links; the channel supplies queries and trace expansion for a native frontend to connect to its own events.
+The Markdown integration does not provide a GPUI window, arbitrary mouse-event callbacks for Markdown, expression popups, pinned positions, or arbitrary React widgets. Markdown navigation uses ordinary precomputed file links; the channel supplies queries and trace expansion for a native frontend to connect to its own events.
+
+The [interactive browser view](../interactive/host.mjs) uses the official Lean InfoView renderer and separate RPC sessions on the same Lean server. It loads project widget modules and supports expression popups and lazy traces through that renderer.

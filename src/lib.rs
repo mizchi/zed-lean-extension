@@ -57,8 +57,17 @@ impl zed::Extension for LeanInfoView {
             );
             args.push("--server".into());
         }
+        // Zed opens the official web InfoView through this host. The native proxy
+        // remains usable on machines with only Lean and Rust installed.
+        let command = if let Some(node) = worktree.which("node") {
+            let host = Path::new(env!("CARGO_MANIFEST_DIR")).join("interactive/host.mjs");
+            args.splice(0..0, [host.to_string_lossy().into_owned(), proxy]);
+            node
+        } else {
+            proxy
+        };
         Ok(zed::Command {
-            command: proxy,
+            command,
             args,
             env: vec![],
         })
