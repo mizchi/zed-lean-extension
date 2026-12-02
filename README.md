@@ -1,8 +1,10 @@
-# Lean 4 InfoView for Zed
+# lean4mz
 
 English · [日本語](README.ja.md)
 
-See the proof goal, local hypotheses, expected type, and `#eval` results beside your Lean 4 code in Zed. InfoView follows the cursor and updates as you edit, including before you save.
+lean4mz is an alternative Lean 4 extension for Zed. It provides syntax highlighting, Unicode abbreviations, and diagnostics from Lean's language server.
+
+Its InfoView shows proof goals, local hypotheses, expected types, and `#eval` results beside your code. It follows the cursor and updates as you edit, including before you save.
 
 ![Zed shows Lean code on the left and the goal ⊢ triangle 4 = 10 and evaluation result 21 in InfoView on the right](docs/images/zed-infoview.jpg)
 

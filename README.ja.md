@@ -1,8 +1,10 @@
-# Lean 4 InfoView for Zed
+# lean4mz
 
 [English](README.md) · 日本語
 
-Lean 4 の証明を書きながら、カーソル位置のゴール・仮定・期待される型・`#eval` の結果を Zed の隣のペインで読める。InfoView は未保存の編集にも追従する。
+lean4mz は Zed 向けの独立した Lean 4 拡張です。シンタックスハイライト、Unicode 略記入力、Lean の言語サーバーによる診断に対応します。
+
+InfoView では、カーソル位置の証明ゴール・仮定・期待される型・`#eval` の結果を、コードの隣のペインで確認できます。未保存の編集にも追従します。
 
 ![Zed の左ペインで三角数を定義し、右の InfoView で証明ゴール「⊢ triangle 4 = 10」と評価値 21 を表示している](docs/images/zed-infoview.jpg)
 
