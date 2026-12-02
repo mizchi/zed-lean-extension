@@ -3,18 +3,7 @@
 use crate::infoview::SourcePosition;
 use std::path::Path;
 
-/// A Markdown link to a local Lean source position.
-///
-/// Zed's path links count Unicode scalars, whereas Lean uses UTF-16 columns.
-/// Without the source line, preserve the line and omit the uncertain column.
-pub fn source_link(
-    label: &str,
-    uri: &str,
-    position: &SourcePosition,
-    markdown_file: &Path,
-    source_line: Option<&str>,
-) -> Option<String> {
-    let destination = destination(uri, position, markdown_file, source_line)?;
+pub fn escape_label(label: &str) -> String {
     let mut escaped = String::with_capacity(label.len());
     for ch in label.chars() {
         if ch.is_control() {
@@ -26,7 +15,7 @@ pub fn source_link(
             escaped.push(ch);
         }
     }
-    Some(format!("[{escaped}]({destination})"))
+    escaped
 }
 
 /// An encoded native path with a one-based `#LlineCcolumn` position.
@@ -197,29 +186,28 @@ mod tests {
 
     #[test]
     fn windows_relative_to_infoview_directory() {
-        let link = source_link(
-            "Nat.add",
+        let path = destination(
             "file:///C:/Work/Project/Main.lean",
             &pos(8, 6),
             Path::new("C:\\Work\\Project\\.lake\\InfoView.md"),
             Some("α 😀 def"),
         );
-        assert_eq!(link.as_deref(), Some("[Nat.add](../Main.lean#L9C6)"));
+        assert_eq!(path.as_deref(), Some("../Main.lean#L9C6"));
     }
 
     #[test]
     fn encoded_filename_and_label_cannot_change_markdown_structure() {
-        let link = source_link(
-            "[定义]*`<x>\\\n",
+        let path = destination(
             "file:///tmp/project/%E4%B8%AD%20%28x%29%23%25.lean",
             &pos(0, 0),
             Path::new("/tmp/project/.lake/InfoView.md"),
             Some(""),
         );
         assert_eq!(
-            link.as_deref(),
-            Some("[\\[定义\\]\\*\\`\\<x\\>\\\\ ](../%E4%B8%AD%20%28x%29%23%25.lean#L1C1)")
+            path.as_deref(),
+            Some("../%E4%B8%AD%20%28x%29%23%25.lean#L1C1"),
         );
+        assert_eq!(escape_label("[定义]*`<x>\\\n"), r"\[定义\]\*\`\<x\>\\ ",);
     }
 
     #[test]

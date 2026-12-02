@@ -23,6 +23,7 @@ use crate::lsp::{Diagnostic, ResponseError};
 use crate::navigation::{Definitions, MAX_REFERENCES, reference_key};
 use serde_json::Value;
 use std::collections::{HashMap, HashSet};
+use std::fmt::Write;
 use std::path::Path;
 use std::sync::Arc;
 
@@ -35,6 +36,7 @@ pub struct Links<'a> {
     definitions: Option<&'a Definitions>,
     suggestion_review_url: Option<&'a str>,
     references: Vec<Value>,
+    definition_destinations: Vec<String>,
     seen: HashSet<String>,
     limited: bool,
 }
@@ -53,16 +55,17 @@ impl<'a> Links<'a> {
         }
     }
 
-    fn location(&self, label: &str, uri: &str, position: SourcePosition) -> Option<String> {
+    fn destination(&self, uri: &str, position: SourcePosition) -> Option<String> {
         let (_, markdown_file, buffers) = self.source?;
         let line = buffers
             .get(uri)
             .map(|document| document.line(position.line));
-        links::source_link(label, uri, &position, markdown_file, line)
+        links::destination(uri, &position, markdown_file, line)
     }
 
     fn source(&self, label: &str, position: SourcePosition) -> Option<String> {
-        self.location(label, self.source?.0, position)
+        let destination = self.destination(self.source?.0, position)?;
+        Some(format!("[{}]({destination})", links::escape_label(label)))
     }
 
     pub fn enable_suggestion_review(&mut self, url: Option<&'a str>) {
@@ -106,14 +109,14 @@ impl<'a> Links<'a> {
             else {
                 continue;
             };
-            if let Some(link) = locations.iter().find_map(|location| {
-                self.location(
-                    &expression.label,
-                    &location.target_uri,
-                    location.target_selection_range.start,
-                )
-            }) && seen_links.insert(link.clone())
-            {
+            let Some(destination) = locations.iter().find_map(|location| {
+                self.destination(&location.target_uri, location.target_selection_range.start)
+            }) else {
+                continue;
+            };
+            let id = self.definition_reference(destination);
+            let link = format!("[{}][def-{id}]", links::escape_label(&expression.label));
+            if seen_links.insert(link.clone()) {
                 rendered.push(link);
             }
         }
@@ -122,6 +125,18 @@ impl<'a> Links<'a> {
             out.push_str(&rendered.join(" · "));
             out.push_str("\n\n");
         }
+    }
+
+    fn definition_reference(&mut self, destination: String) -> usize {
+        if let Some(index) = self
+            .definition_destinations
+            .iter()
+            .position(|existing| *existing == destination)
+        {
+            return index + 1;
+        }
+        self.definition_destinations.push(destination);
+        self.definition_destinations.len()
     }
 
     pub fn into_references(self) -> Vec<Value> {
@@ -180,6 +195,9 @@ pub fn render(view: &View, links: &mut Links<'_>) -> String {
     }
     if links.limited || links.references.len() == MAX_REFERENCES {
         out.push_str("_Definition lookups are limited to 32 expressions per view._\n\n");
+    }
+    for (index, destination) in links.definition_destinations.iter().enumerate() {
+        writeln!(out, "[def-{}]: {destination}", index + 1).unwrap();
     }
     out
 }

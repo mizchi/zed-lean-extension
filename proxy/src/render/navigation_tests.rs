@@ -76,7 +76,7 @@ fn definitions_are_outside_code_and_use_selection_range_with_safe_labels() {
         ..Goals::default()
     };
     let definitions = HashMap::from([("p:nat".into(), vec![serde_json::from_value(json!({
-        "targetUri": "file:///tmp/project/Library%20%28x%29.lean",
+        "targetUri": "file:///home/user/.elan/toolchains/lean/src/lean/Init/Library%20%28x%29.lean",
         "targetRange": {"start": {"line": 2, "character": 0}, "end": {"line": 14, "character": 0}},
         "targetSelectionRange": {"start": {"line": 8, "character": 6}, "end": {"line": 8, "character": 9}}
     })).unwrap()])]);
@@ -88,7 +88,16 @@ fn definitions_are_outside_code_and_use_selection_range_with_safe_labels() {
         &definitions,
     );
     let markdown = render(&view(&goals, &GoalFilters::default()), &mut links);
-    assert!(markdown.contains("```lean\n⊢ Nat[`x`]\n```\n\nDefinitions: [Nat\\[\\`x\\`\\]](../Library%20%28x%29.lean#L9)"), "{markdown}");
+    assert!(
+        markdown.contains("```lean\n⊢ Nat[`x`]\n```\n\nDefinitions: [Nat\\[\\`x\\`\\]][def-1]"),
+        "{markdown}"
+    );
+    let (body, destinations) = markdown.split_once("\n[def-1]: ").expect(&markdown);
+    assert!(!body.contains("/.elan/"), "{markdown}");
+    assert_eq!(
+        destinations,
+        "../../../home/user/.elan/toolchains/lean/src/lean/Init/Library%20%28x%29.lean#L9\n",
+    );
     assert!(!markdown.contains("#L3"), "{markdown}");
     assert_eq!(links.into_references(), vec![json!({"p":"nat"})]);
 }

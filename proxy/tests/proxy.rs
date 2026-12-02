@@ -555,11 +555,11 @@ fn markdown_navigation_links_sources_and_definitions_without_a_native_frontend()
     assert!(text.contains("## Messages\n"), "{text}");
     assert!(text.contains("## All messages (1)"), "{text}");
     assert!(!text.contains("plain diagnostic"), "{text}");
-    assert!(text.contains("Definitions: [True]("), "{text}");
+    assert!(text.contains("Definitions: [True][def-1]"), "{text}");
     // The definition file is unopened: preserve its exact selection line,
     // without inventing a column or using the enclosing targetRange.
-    assert!(text.contains("Definitions.lean#L8)"), "{text}");
-    assert!(!text.contains("Definitions.lean#L1)"), "{text}");
+    assert_eq!(text.matches("Definitions.lean#L8\n").count(), 1, "{text}");
+    assert!(!text.contains("Definitions.lean#L1\n"), "{text}");
     let mut in_code = false;
     let mut definition_blocks = 0;
     for line in text.lines() {
@@ -593,7 +593,7 @@ fn markdown_navigation_links_sources_and_definitions_without_a_native_frontend()
             updated.contains(&format!("elaborating line {}", line + 1)),
             "{updated}"
         );
-        assert!(updated.contains("Definitions.lean#L8)"), "{updated}");
+        assert!(updated.contains("Definitions.lean#L8\n"), "{updated}");
     }
     assert!(
         queries.recv_timeout(Duration::from_millis(400)).is_err(),
@@ -653,9 +653,9 @@ fn markdown_navigation_discards_old_version_links_and_releases_late_references()
         .recv_timeout(TIMEOUT)
         .expect("replacement version lookup");
     let text = wait_for_file(&goals_file, |text| {
-        text.contains("Definitions.lean#L8)") && text.contains("Navigation.lean#L2C6)")
+        text.contains("Definitions.lean#L8\n") && text.contains("Navigation.lean#L2C6)")
     });
-    assert!(text.contains("Definitions.lean#L8)"), "{text}");
+    assert_eq!(text.matches("Definitions.lean#L8\n").count(), 1, "{text}");
     assert!(text.contains("Navigation.lean#L2C6)"), "{text}");
     assert!(!text.contains("rich diagnostic"), "{text}");
 
@@ -684,7 +684,7 @@ fn markdown_navigation_discards_old_version_links_and_releases_late_references()
         after_late.contains("h : True\n⊢ True → True"),
         "{after_late}"
     );
-    assert!(after_late.contains("Definitions.lean#L8)"), "{after_late}");
+    assert!(after_late.contains("Definitions.lean#L8\n"), "{after_late}");
     assert!(!after_late.contains("OldDefinition.lean"), "{after_late}");
     assert!(queries.recv_timeout(Duration::from_millis(400)).is_err());
     let _ = std::fs::remove_dir_all(&dir);

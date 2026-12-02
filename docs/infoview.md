@@ -28,7 +28,7 @@ example (p : Prop) : p → p := by
 
 ## Follow source and definition links
 
-The file and line at the top link back to the current source position. Message locations link to the relevant lines. Under a goal or expected type, **Definitions** links to declarations that Lean can resolve from those expressions. Click one to inspect where a symbol comes from.
+The file and line at the top link back to the current source position. Message locations link to the relevant lines. In the preview, **Definitions** under a goal or expected type shows names such as `Nat`. Click a name to open its declaration.
 
 ## Review and apply proof suggestions
 
