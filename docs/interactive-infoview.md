@@ -39,9 +39,17 @@ Put the Zed cursor at the start of the final `rfl`. In the browser, hover over a
 
 With the Zed cursor still on the tactic, choose **Insert goal as comment** in the browser. The goal and its hypotheses are inserted on comment lines above the cursor line in Zed's unsaved buffer.
 
+### Compare a tactic's input and output
+
+With the cursor on a tactic in Zed, choose **Compare tactic** to show Lean's states at its start and end side by side. Changed lines are marked, including new hypotheses and cases. Moving the cursor or editing clears the comparison. The tactic must be recognized by the bundled grammar and Lean must have elaborated it.
+
+### Visit unfinished proofs
+
+Choose **Unfinished proofs** to list declarations with a Lean `sorry` warning in the open files. Choose a declaration to open its source in Zed, or use **Previous unfinished proof** and **Next unfinished proof** to visit those declarations in file order. The list updates with Lean's diagnostics. Open and check other files to include them.
+
 ### Expand a trace
 
-Open **All Messages** and expand **Parent trace** to see **Expanded trace child**. The browser requests the children from Lean on expansion. Click again to collapse the trace.
+Open **All Messages** and expand **Parent trace** to see **Expanded trace child**. The browser requests the children from Lean on expansion. Click again to collapse the trace. Use **Show search** in a trace message and press Enter to keep matches and their ancestors. **Collapse all** clears the search.
 
 ![A Nat type popup and expanded trace in the browser InfoView](images/interactive-infoview.png)
 

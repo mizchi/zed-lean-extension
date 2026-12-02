@@ -1870,3 +1870,118 @@ fn marks_proved_theorems() {
     assert!(!text.contains("All messages"), "{text}");
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn processing_hints_are_file_scoped_and_clear_on_finish_edit_and_close() {
+    let mut config = Config::new(PathBuf::from("unused.md"));
+    config.infoview = false;
+    let mut proxy = Proxy::start_with(config, move |input, mut output| {
+        thread::spawn(move || {
+            for msg in messages(input) {
+                let reply = match msg["method"].as_str() {
+                    Some("initialize") => json!({"jsonrpc":"2.0","id":msg["id"],
+                        "result":{"capabilities":{"inlayHintProvider":{"resolveProvider":true}}}}),
+                    Some("textDocument/inlayHint") => json!({"jsonrpc":"2.0","id":msg["id"],
+                        "result":[{"position":{"line":0,"character":1},"label":": Nat"}]}),
+                    Some("test/progress") => json!({"jsonrpc":"2.0","method":"$/lean/fileProgress",
+                        "params":msg["params"]}),
+                    _ => continue,
+                };
+                framing::write_message(&mut output, &reply).unwrap();
+            }
+        });
+    });
+    let a = "file:///tmp/A.lean";
+    let b = "file:///tmp/B.lean";
+    let open = |uri| {
+        json!({"jsonrpc":"2.0","method":"textDocument/didOpen","params":{
+            "textDocument":{"uri":uri,"languageId":"lean4","version":1,"text":"#check 1\n#check 2\n#check 3\n"}
+        }})
+    };
+    proxy.send([
+        json!({"jsonrpc":"2.0","id":1,"method":"initialize","params":{
+            "capabilities":{"workspace":{"inlayHint":{"refreshSupport":true}}}
+        }}),
+        open(a),
+        open(b),
+    ]);
+    let init = proxy.receive_until(|messages| messages.iter().any(|m| m["id"] == 1));
+    assert_eq!(
+        init[0]["result"]["capabilities"]["inlayHintProvider"]["resolveProvider"],
+        true
+    );
+    let pos = |line| json!({"line":line,"character":0});
+    let range = |start, end| json!({"start":pos(start),"end":pos(end)});
+    let pending = |start, end| json!([{"range":range(start,end),"kind":1}]);
+    let update = |uri, version, processing: Value| {
+        json!({"jsonrpc":"2.0","method":"test/progress",
+            "params":{"textDocument":{"uri":uri,"version":version},"processing":processing}
+        })
+    };
+    let check = |proxy: &mut Proxy, id, uri, expected: Option<(&str, u64)>| {
+        proxy.send([
+            json!({"jsonrpc":"2.0","id":id,"method":"textDocument/inlayHint",
+                "params":{"textDocument":{"uri":uri},"range":range(0,8)}
+            }),
+        ]);
+        let reply = proxy.receive_until(|messages| messages.iter().any(|m| m["id"] == id));
+        let hints = reply.iter().find(|m| m["id"] == id).unwrap()["result"]
+            .as_array()
+            .unwrap();
+        assert_eq!(hints[0]["label"], ": Nat");
+        assert_eq!(
+            hints.len(),
+            1 + usize::from(expected.is_some()),
+            "{hints:?}"
+        );
+        if let Some((label, line)) = expected {
+            assert_eq!(hints[1]["label"], label);
+            assert_eq!(hints[1]["position"]["line"], line);
+        }
+    };
+    for (uri, version, processing) in [(a, 1, pending(0, 2)), (b, 1, pending(1, 3))] {
+        proxy.send([update(uri, version, processing)]);
+        let events = proxy.receive_until(|messages| {
+            messages
+                .iter()
+                .any(|m| m["method"] == "$/lean/fileProgress")
+        });
+        assert!(
+            events
+                .iter()
+                .any(|m| m["method"] == "workspace/inlayHint/refresh"),
+            "{events:?}"
+        );
+    }
+    check(&mut proxy, 2, a, Some(("⏳ Lean checking lines 1–2", 0)));
+    check(&mut proxy, 3, b, Some(("⏳ Lean checking lines 2–3", 1)));
+    proxy.send([update(a, 1, json!([]))]);
+    let _ = proxy.receive_until(|messages| {
+        messages
+            .iter()
+            .any(|m| m["method"] == "$/lean/fileProgress")
+    });
+    check(&mut proxy, 4, a, None);
+    proxy.send([
+        json!({"jsonrpc":"2.0","method":"textDocument/didChange","params":{
+            "textDocument":{"uri":b,"version":2},"contentChanges":[{"text":"#check 4\n"}]
+        }}),
+    ]);
+    check(&mut proxy, 5, b, None);
+    proxy.send([update(b, 1, pending(0, 2))]);
+    let _ = proxy.receive_until(|messages| {
+        messages
+            .iter()
+            .any(|m| m["method"] == "$/lean/fileProgress")
+    });
+    check(&mut proxy, 6, b, None);
+    proxy.send([update(b, 2, pending(0, 1))]);
+    let _ = proxy.receive_until(|messages| {
+        messages
+            .iter()
+            .any(|m| m["method"] == "$/lean/fileProgress")
+    });
+    check(&mut proxy, 7, b, Some(("⏳ Lean checking line 1", 0)));
+    proxy.send([json!({"jsonrpc":"2.0","method":"textDocument/didClose","params":{"textDocument":{"uri":b}}})]);
+    check(&mut proxy, 8, b, None);
+}

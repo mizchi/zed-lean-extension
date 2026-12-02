@@ -185,7 +185,11 @@ fn restart_file(shared: &Shared, id: &Value, params: &Value) {
         return;
     };
     state.document_changed(uri);
+    let refresh = state.progress.clear(uri);
     drop(state);
+    if refresh {
+        crate::progress::refresh(shared);
+    }
     if let Err(error) = shared.restart_file(uri, &document) {
         fail(shared, id, &format!("Cannot restart Lean file: {error}"));
         return;

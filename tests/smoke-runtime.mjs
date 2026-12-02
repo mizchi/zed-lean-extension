@@ -21,7 +21,7 @@ try {
   const view = new InteractiveView({})
   try {
     const url = await view.open()
-    for (const asset of ['/', '/client.js', '/loogle', '/loogle.js', '/index.production.min.js', '/index.css', '/codicon.ttf']) {
+    for (const asset of ['/', '/client.js', '/proof-tools.js', '/loogle', '/loogle.js', '/index.production.min.js', '/index.css', '/codicon.ttf']) {
       const response = await fetch(new URL(asset, url))
       assert.equal(response.status, 200, asset)
       assert.ok((await response.arrayBuffer()).byteLength > 0, asset)

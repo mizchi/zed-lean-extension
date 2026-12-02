@@ -33,6 +33,22 @@ Enable inline diagnostics in Zed to read Lean's feedback beside the source. A co
 
 Use Zed's **Go to Definition** on a symbol in the source. For definitions referenced in a rendered goal, use the **Definitions** links under the goal. [InfoView navigation](infoview.md#follow-source-and-definition-links)
 
+## Apply a proof suggestion in Zed
+
+Put the cursor on a tactic such as `simp?`, run **editor: toggle code actions**, then use the arrow keys and Enter to choose Lean's **Try this** edit. Try `rw?` the same way. The edit applies to the current buffer.
+
+## See where Lean is checking the file
+
+Enable **Inlay Hints** for Lean 4. While Lean is working, a temporary hint at the start of each visible processing range shows which lines it is checking. It clears when the range finishes, the buffer is edited, or the file closes. These hints stay out of the Problems list. Set `showProcessingRanges` to `false` in `initialization_options.lean4mz` if you prefer to keep only your usual inlay hints. [Zed inlay hints](https://zed.dev/docs/configuring-languages#inlay-hints)
+
+```json
+{
+  "languages": {
+    "Lean 4": { "inlay_hints": { "enabled": true } }
+  }
+}
+```
+
 ## Restart the current file
 
 With a `.lean` file focused, open Zed's command palette and run **editor: toggle code actions**. Select **Lean 4: Restart File**. Lean checks the current buffer again, including unsaved edits. In a Lake project this also asks Lake to rebuild changed dependencies of that file. Other open files and the language server stay running.

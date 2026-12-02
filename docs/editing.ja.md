@@ -33,6 +33,22 @@ Zed のインライン診断を有効にすると、ソースの横で結果を�
 
 ソース中の名前には Zed の **Go to Definition** を使えます。ゴールに現れる名前から移動するには、InfoView のゴール下にある **Definitions** を使います。[InfoView のリンク](infoview.ja.md#ソースと定義に移動する)
 
+## Zed 上で証明の提案を適用する
+
+`simp?` や `rw?` の行にカーソルを置き、**editor: toggle code actions** を実行します。矢印キーで Lean の **Try this** を選び、Enter で現在のバッファーに適用します。
+
+## Lean の処理中の範囲を見る
+
+Lean 4 の **Inlay Hints** を有効にすると、処理中の範囲の先頭に、何行目から何行目までを検査しているか表示されます。処理の完了、編集、ファイルを閉じたときに表示が消えます。Problems には追加されません。この表示だけを無効にするには、言語サーバーの `initialization_options.lean4mz` で `showProcessingRanges` を `false` に設定します。 [Zed のインレイヒント](https://zed.dev/docs/configuring-languages#inlay-hints)
+
+```json
+{
+  "languages": {
+    "Lean 4": { "inlay_hints": { "enabled": true } }
+  }
+}
+```
+
 ## 開いているファイルを再検査する
 
 `.lean` ファイルにフォーカスし、Zed のコマンドパレットで **editor: toggle code actions** を実行して **Lean 4: Restart File** を選びます。保存前の編集を含めて、開いているファイルを Lean が再検査します。Lake プロジェクトでは、そのファイルが使う依存のうち変更されたものも再ビルドします。他のファイルと言語サーバーはそのまま動作します。

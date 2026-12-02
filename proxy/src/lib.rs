@@ -40,11 +40,13 @@ mod hover;
 pub mod infoview;
 pub mod lsp;
 mod navigation;
+mod progress;
 mod render;
 mod rpc;
 mod server;
 mod shared;
 mod status;
+mod syntax;
 mod uri;
 pub mod view;
 

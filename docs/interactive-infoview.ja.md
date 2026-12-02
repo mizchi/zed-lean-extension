@@ -39,9 +39,17 @@ Zed で最後の `rfl` の先頭にカーソルを置きます。ブラウザで
 
 Zed のカーソルをタクティクに置き、ブラウザで **Insert goal as comment** を押します。カーソル行の上に、ゴールと仮定が行コメントとして挿入されます。編集は Zed の未保存バッファーに反映されます。
 
+### タクティク前後のゴールを比べる
+
+Zed でタクティク上にカーソルを置き、**Compare tactic** を押します。Lean が返した実行前後の状態が並び、変化した行や、新しい仮定・ケースを見比べられます。カーソル移動や編集で表示が閉じます。文法で認識でき、Lean が検査済みのタクティクで使えます。
+
+### 未証明の宣言を回る
+
+**Unfinished proofs** に、開いているファイルのうち Lean が `sorry` を報告した宣言が並びます。名前を選ぶと Zed でその宣言が開きます。**Previous unfinished proof** と **Next unfinished proof** で、ファイル名と行番号の順に移動できます。一覧は診断に追従します。
+
 ### トレースを展開する
 
-**All Messages** を開き、**Parent trace** を展開すると **Expanded trace child** が現れます。展開した時点でブラウザが Lean から子トレースを取得します。もう一度クリックすると折りたためます。
+**All Messages** を開き、**Parent trace** を展開すると **Expanded trace child** が現れます。展開した時点でブラウザが Lean から子トレースを取得します。もう一度クリックすると折りたためます。トレースメッセージの **Show search** を開いて Enter を押すと、一致した項目とその親だけが残ります。**Collapse all** で検索を解除できます。
 
 ![ブラウザ版 InfoView の Nat 型ポップアップと展開したトレース](images/interactive-infoview.png)
 

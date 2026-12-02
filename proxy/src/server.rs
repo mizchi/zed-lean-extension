@@ -9,10 +9,11 @@ use crate::folding;
 use crate::framing;
 use crate::hover::{self, HoverWait};
 use crate::lsp::{Diagnostic, response_result, text_document_uri};
+use crate::progress;
 use crate::rpc::References;
 use crate::shared::{Event, Pending, Shared};
 use crate::status;
-use serde_json::Value;
+use serde_json::{Value, json};
 use std::io::{self, BufReader, Read};
 use std::sync::Arc;
 
@@ -20,7 +21,7 @@ pub fn forward(shared: &Shared, input: impl Read) -> io::Result<()> {
     let mut reader = BufReader::new(input);
     while let Some(msg) = framing::read_message(&mut reader)? {
         if let Some(id) = msg.response_id() {
-            let (initialize, restart_action, proof_folding, pending) = {
+            let (initialize, restart_action, proof_folding, hint_request, pending) = {
                 let mut state = shared.state();
                 let initialize = state.initialize_request.take_if(|request| request.id == id);
                 let restart_action = state.restart_actions.remove(&id);
@@ -29,6 +30,7 @@ pub fn forward(shared: &Shared, input: impl Read) -> io::Result<()> {
                     initialize,
                     restart_action,
                     proof_folding,
+                    state.progress.requests.remove(&id),
                     state.pending.remove(&id),
                 )
             };
@@ -42,6 +44,23 @@ pub fn forward(shared: &Shared, input: impl Read) -> io::Result<()> {
                     shared.config.infoview,
                     initialize.show_document,
                 );
+                {
+                    let mut state = shared.state();
+                    if state.progress.enabled
+                        && let Some(capabilities) = response
+                            .pointer_mut("/result/capabilities")
+                            .and_then(Value::as_object_mut)
+                    {
+                        let provider = capabilities
+                            .entry("inlayHintProvider")
+                            .or_insert(Value::Null);
+                        state.progress.upstream_hints =
+                            provider.is_object() || provider.as_bool() == Some(true);
+                        if !state.progress.upstream_hints {
+                            *provider = json!({"resolveProvider": false});
+                        }
+                    }
+                }
                 shared.send_client(&response);
                 continue;
             }
@@ -63,6 +82,25 @@ pub fn forward(shared: &Shared, input: impl Read) -> io::Result<()> {
                 } else if let Some(result) = response.get_mut("result") {
                     *result = Value::Null;
                 }
+                shared.send_client(&response);
+                continue;
+            }
+            if let Some(request) = hint_request {
+                let mut response = msg.value();
+                let state = shared.state();
+                let current = state
+                    .documents
+                    .get(&request.uri)
+                    .is_some_and(|doc| Arc::ptr_eq(doc, &request.document));
+                if current && let Some(result) = response.get_mut("result") {
+                    let hints = state.progress.hints(&request);
+                    if let Some(existing) = result.as_array_mut() {
+                        existing.extend(hints);
+                    } else if result.is_null() && !hints.is_empty() {
+                        *result = Value::Array(hints);
+                    }
+                }
+                drop(state);
                 shared.send_client(&response);
                 continue;
             }
@@ -141,9 +179,11 @@ pub fn forward(shared: &Shared, input: impl Read) -> io::Result<()> {
                 }
             }
             Some("$/lean/fileProgress") => {
+                let value = msg.value();
+                progress::update(shared, &value["params"]);
                 shared.write_client(msg.raw());
                 if shared.config.infoview {
-                    on_file_progress(shared, &msg.value());
+                    on_file_progress(shared, &value);
                 }
             }
             _ => shared.write_client(msg.raw()),

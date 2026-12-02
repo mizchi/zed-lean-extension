@@ -7,7 +7,7 @@
 use crate::abbrev::{self, Table, completion};
 use crate::lsp::{self, Cursor, Position, RequestId, text_document_uri};
 use crate::shared::{ClientPending, Event, Initialization, Shared, log};
-use crate::{commands, framing, hover, status};
+use crate::{commands, framing, hover, progress, status};
 use serde_json::{Value, json};
 use std::io::{self, BufReader, Read};
 
@@ -108,6 +108,9 @@ pub fn forward(shared: &Shared, input: impl Read) -> io::Result<()> {
             }
             "textDocument/didChange" => {
                 let edit = abbreviation_edit(shared, &input, params);
+                if text_document_uri(params).is_some_and(|uri| shared.state().progress.clear(uri)) {
+                    progress::refresh(shared);
+                }
                 // Lean must see the edit before the worker refreshes its goals.
                 shared.write_server(msg.raw());
                 if let Some(uri) = text_document_uri(params) {
@@ -125,12 +128,64 @@ pub fn forward(shared: &Shared, input: impl Read) -> io::Result<()> {
                 state.documents.close(params);
                 if let Some(uri) = text_document_uri(params) {
                     state.document_closed(uri);
+                    let refresh = state.progress.clear(uri);
+                    drop(state);
+                    if refresh {
+                        progress::refresh(shared);
+                    }
                     shared.event(Event::Changed {
                         uri: uri.to_owned(),
                     });
                 }
             }
             "textDocument/documentHighlight" => track_cursor(shared, params, "/position"),
+            "lean4mz/tacticRange" => {
+                if let Some(id) = msg.request_id() {
+                    let document = text_document_uri(params)
+                        .and_then(|uri| shared.state().documents.get(uri).cloned())
+                        .filter(|doc| {
+                            params["textDocument"]["version"].as_i64() == Some(doc.version)
+                        });
+                    let result = Position::from_json(&params["position"])
+                        .zip(document.as_deref())
+                        .and_then(|(position, doc)| crate::syntax::tactic_range(doc, position));
+                    shared.send_client(&json!({"jsonrpc": "2.0", "id": id, "result": result}));
+                }
+                continue;
+            }
+            "textDocument/inlayHint" => {
+                if let (Some(id), Some(uri), Ok(visible)) = (
+                    msg.request_id(),
+                    text_document_uri(params),
+                    serde_json::from_value(params["range"].clone()),
+                ) {
+                    let mut state = shared.state();
+                    if state.progress.enabled {
+                        let request =
+                            state
+                                .documents
+                                .get(uri)
+                                .map(|document| progress::HintRequest {
+                                    uri: uri.to_owned(),
+                                    document: document.clone(),
+                                    visible,
+                                });
+                        if state.progress.upstream_hints {
+                            if let Some(request) = request {
+                                state.progress.requests.insert(RequestId::of(id), request);
+                            }
+                        } else {
+                            let hints = request
+                                .as_ref()
+                                .map(|r| state.progress.hints(r))
+                                .unwrap_or_default();
+                            drop(state);
+                            shared.send_client(&json!({"jsonrpc":"2.0","id":id,"result":hints}));
+                            continue;
+                        }
+                    }
+                }
+            }
             "textDocument/foldingRange" => {
                 if let (Some(id), Some(uri)) = (msg.request_id(), text_document_uri(params)) {
                     let mut state = shared.state();
@@ -160,6 +215,7 @@ pub fn forward(shared: &Shared, input: impl Read) -> io::Result<()> {
                         let mut state = shared.state();
                         state.restart_actions.remove(&id);
                         state.proof_folding_requests.remove(&id);
+                        state.progress.requests.remove(&id);
                     }
                     hover::cancel(shared, &id);
                 }
@@ -213,8 +269,10 @@ fn observed(shared: &Shared, input: &Input, method: &str) -> bool {
         | "textDocument/didClose"
         | "textDocument/documentHighlight"
         | "textDocument/codeAction"
+        | "textDocument/inlayHint"
         | "$/cancelRequest"
-        | "workspace/executeCommand" => true,
+        | "workspace/executeCommand"
+        | "lean4mz/tacticRange" => true,
         "textDocument/foldingRange" => input.proof_folding_only,
         "textDocument/hover" => shared.config.goal_hover() || shared.config.abbreviations,
         "textDocument/completion" | "completionItem/resolve" => shared.config.abbreviations,
@@ -235,6 +293,11 @@ fn on_initialize(shared: &Shared, input: &mut Input, params: &Value) {
     input.completion_snippets =
         capability("/textDocument/completion/completionItem/snippetSupport");
     input.show_document = capability("/window/showDocument/support");
+    shared.state().progress.enabled = capability("/workspace/inlayHint/refreshSupport")
+        && params
+            .pointer("/initializationOptions/lean4mz/showProcessingRanges")
+            .and_then(Value::as_bool)
+            != Some(false);
     shared.state().suggestion_review_url = params
         .pointer("/initializationOptions/lean4mz/suggestionReviewUrl")
         .and_then(Value::as_str)

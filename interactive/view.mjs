@@ -4,11 +4,14 @@ import { readFile } from 'node:fs/promises'
 import { WebSocketServer, WebSocket } from 'ws'
 import { SuggestionReview } from './suggestion-review.mjs'
 import { loogleQuery, MAX_QUERY_LENGTH } from './loogle-query.mjs'
+import { sorryWarnings, unfinishedProofs } from './proof-workflow.mjs'
+import { filterTraceMatches } from './trace-filter.mjs'
 
 const dist = new URL('./dist/', import.meta.resolve('@leanprover/infoview/package.json'))
 const assets = new Map([
   ['/', new URL('index.html', import.meta.url)],
   ['/client.js', new URL('client.js', import.meta.url)],
+  ['/proof-tools.js', new URL('proof-tools.js', import.meta.url)],
   ['/review', new URL('review.html', import.meta.url)],
   ['/review.js', new URL('review.js', import.meta.url)],
   ['/loogle', new URL('loogle.html', import.meta.url)],
@@ -132,6 +135,24 @@ export class InteractiveView {
     if (cursor !== this.cursor || doc !== this.documents.get(cursor.uri) || version !== doc.version)
       throw new Error('The Lean cursor or buffer changed. Try again.')
     return { target, goals: result?.goals ?? [] }
+  }
+  async compareTactic(signal) {
+    const cursor = this.cursor
+    const doc = this.documents.get(cursor?.uri)
+    if (!doc) throw new Error('Move the cursor onto a Lean tactic.')
+    const textDocument = { uri: cursor.uri, version: doc.version }
+    const range = await this.transport.lean('lean4mz/tacticRange', {
+      textDocument, position: cursor.range.start,
+    }, signal)
+    if (!range) throw new Error('Move the cursor onto a Lean tactic.')
+    const [before, after] = await Promise.all([range.start, range.end].map((position) =>
+      this.transport.lean('$/lean/plainGoal', { textDocument: { uri: cursor.uri }, position }, signal),
+    ))
+    if (this.cursor !== cursor || this.documents.get(cursor.uri) !== doc ||
+        textDocument.version !== doc.version)
+      throw new Error('The Lean cursor or buffer changed. Compare again.')
+    if (!before || !after) throw new Error('Lean has not reported goals for both ends of this tactic.')
+    return { before: before.goals, after: after.goals, line: range.start.line + 1 }
   }
   async loogleUrl(selection, signal) {
     const url = new URL('/loogle', await this.open())
@@ -261,6 +282,24 @@ export class InteractiveView {
       if (!this.documents.has(uri)) throw new Error('Lean document is closed.')
     }
     switch (method) {
+      case 'compareTactic':
+        return this.compareTactic(signal)
+      case 'unfinishedProofs':
+        return unfinishedProofs(this.documents, this.rootUri, this.transport, signal)
+      case 'jumpToUnfinishedProof': {
+        const [entry] = args
+        const doc = this.documents.get(entry?.uri)
+        const warning = sorryWarnings(doc?.[diag]?.diagnostics)
+        if (!doc || doc.version !== entry.version ||
+            !warning.some(({ range }) => range.start.line === entry.warningStart?.line &&
+              range.start.character === entry.warningStart?.character))
+          throw new Error('This declaration has changed. Refresh the unfinished proofs list.')
+        const reply = await this.transport.editor('window/showDocument', {
+          uri: entry.uri, external: false, takeFocus: true, selection: entry.range,
+        })
+        if (!reply?.success) throw new Error('Zed could not open the declaration.')
+        return
+      }
       case 'openLoogle': {
         const [selection] = args
         const url = await this.loogleUrl(typeof selection === 'string' ? selection : '', signal)
@@ -302,6 +341,14 @@ export class InteractiveView {
           (name === '$/lean/rpc/call' && sessions.get(params.sessionId) !== uri)
         )
           throw new Error('Invalid Lean RPC request')
+        if (name === '$/lean/rpc/call' && params.method === 'Lean.Widget.highlightMatches' &&
+            typeof params.params?.query === 'string' && params.params.query.trim()) {
+          const result = await this.transport.lean(name, params, signal)
+          const { message, references } = filterTraceMatches(result)
+          if (references.length)
+            await this.transport.notify('$/lean/rpc/release', { uri, sessionId: params.sessionId, refs: references })
+          return message
+        }
         return this.transport.lean(name, params, signal)
       case 'sendClientNotification':
         if (

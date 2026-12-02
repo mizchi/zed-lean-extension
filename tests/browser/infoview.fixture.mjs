@@ -62,28 +62,40 @@ export const test = base.extend({
     let preview
     let commands
     const edits = []
+    const openedDocuments = []
+    const diagnostics = new Map()
     conn.onRequest('workspace/applyEdit', ({ edit }) => {
       edits.push(edit)
       return { applied: true }
     })
     conn.onRequest('window/showDocument', (params) => {
       if (params.external) preview = params.uri
+      else openedDocuments.push(params)
       return { success: true }
     })
+    conn.onNotification('textDocument/publishDiagnostics', (params) => diagnostics.set(params.uri, params))
     child.stdout.once('end', () => conn.dispose())
     conn.listen()
     const closed = once(child, 'exit')
     let version = 1
-    async function openAt(marker, command = openCommand) {
-      expect(commands).toContain(command)
+    function positionAt(marker) {
       const lines = body.split('\n')
       const line = lines.findIndex((text) => text.includes(marker))
       expect(line, `Missing cursor marker: ${marker}`).toBeGreaterThanOrEqual(0)
-      await conn.sendRequest('textDocument/documentHighlight', {
-        textDocument: { uri },
-        position: { line, character: lines[line].indexOf(marker) },
+      return { line, character: lines[line].indexOf(marker) }
+    }
+    async function moveTo(marker) {
+      return conn.sendRequest('textDocument/documentHighlight', {
+        textDocument: { uri }, position: positionAt(marker),
       })
-      await conn.sendRequest('workspace/executeCommand', { command })
+    }
+    async function execute(command) {
+      expect(commands).toContain(command)
+      return conn.sendRequest('workspace/executeCommand', { command })
+    }
+    async function openAt(marker, command = openCommand) {
+      await moveTo(marker)
+      await execute(command)
       await page.goto(preview)
     }
 
@@ -111,7 +123,25 @@ export const test = base.extend({
         textDocument: { uri, languageId: 'lean4', version, text: body },
       })
       await use({
-        openAt, replaceInBuffer, methods, source, cwd, edits,
+        openAt, moveTo, execute, replaceInBuffer, methods, source, cwd, edits, openedDocuments,
+        codeActionsAt: async (marker) => {
+          const position = positionAt(marker)
+          return conn.sendRequest('textDocument/codeAction', {
+            textDocument: { uri },
+            range: { start: position, end: position },
+            context: { diagnostics: diagnostics.get(uri)?.diagnostics ?? [], triggerKind: 1 },
+          })
+        },
+        openDocument: async (name, text) => {
+          const file = path.join(cwd, name)
+          const extraUri = pathToFileURL(file).href
+          await writeFile(file, '-- saved buffer\n')
+          await conn.sendNotification('textDocument/didOpen', {
+            textDocument: { uri: extraUri, languageId: 'lean4', version: 1, text },
+          })
+          return extraUri
+        },
+        diagnostics,
         browserUrl: () => preview,
       })
       await conn.sendRequest('shutdown')

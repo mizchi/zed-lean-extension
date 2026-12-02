@@ -60,6 +60,7 @@ input.listen((message) => {
   const { id, method, params } = message
   if (method === 'initialize') {
     initId = id
+    view.rootUri = params.rootUri
     available =
       !args.slice(0, args.indexOf('--')).includes('--no-infoview') &&
       !!params.capabilities?.window?.showDocument?.support

@@ -1,4 +1,5 @@
 import { renderInfoview } from '@leanprover/infoview'
+import { setupProofTools } from './proof-tools.js'
 
 const status = document.getElementById('status')
 const goalComment = document.getElementById('insert-goal-comment')
@@ -53,6 +54,7 @@ async function serverNotification(method, params) {
   if (!latest.has(method)) latest.set(method, new Map())
   latest.get(method).set(params.uri ?? params.textDocument.uri, params)
   await ui.gotServerNotification(method, params)
+  if (method === 'textDocument/publishDiagnostics') proofTools.refresh()
 }
 api.copyToClipboard = (text) => navigator.clipboard.writeText(text)
 const stores = { infoview: sessionStorage, workspace: localStorage }
@@ -76,6 +78,11 @@ api.restartFile = async (uri) => {
 }
 
 const ui = renderInfoview(api, view)
+const proofTools = setupProofTools(call, (error) => {
+  if (socket.readyState !== WebSocket.OPEN) return
+  status.textContent = error.message
+  status.hidden = false
+})
 let activeUri
 let insertingGoal = false
 let openingLoogle = false
@@ -131,6 +138,7 @@ loogle.addEventListener('click', async (event) => {
 let initialized = false
 function cursor(loc) {
   activeUri = loc?.uri
+  proofTools.cursor(!!activeUri)
   updateToolbar()
   if (!initialized && loc) {
     initialized = true
@@ -149,6 +157,7 @@ socket.onmessage = async ({ data }) => {
     else waiter.resolve(result)
   } else if (method === 'ready') {
     const [init, loc, notifications] = args
+    proofTools.connected(true)
     status.hidden = true
     await ui.serverRestarted(init)
     const config = localStorage.getItem('config')
@@ -164,9 +173,13 @@ socket.onmessage = async ({ data }) => {
       if (activeUri === uri) await cursor(undefined)
     }
     await ui.sentClientNotification(...args)
-  }
+    if (args[0] === 'textDocument/didChange' || args[0] === 'textDocument/didClose') {
+      if (args[1].textDocument.uri === activeUri) proofTools.cursor(true)
+      proofTools.refresh()
+    }  }
 }
 socket.onclose = () => {
+  proofTools.connected(false)
   updateToolbar()
   status.hidden = false
   status.textContent = 'Disconnected. Open the interactive InfoView again from Zed.'

@@ -2,7 +2,7 @@
 
 use crate::document::Document;
 use serde_json::{Value, json};
-use tree_sitter::{Node, Parser};
+use tree_sitter::Node;
 
 pub fn retain_proofs(response: &mut Value, document: &Document) {
     let Some(result) = response.get_mut("result") else {
@@ -18,14 +18,7 @@ pub fn retain_proofs(response: &mut Value, document: &Document) {
 }
 
 fn syntax_ranges(document: &Document) -> Vec<Value> {
-    let mut parser = Parser::new();
-    if parser
-        .set_language(&tree_sitter_lean::LANGUAGE.into())
-        .is_err()
-    {
-        return Vec::new();
-    }
-    let Some(tree) = parser.parse(&document.text, None) else {
+    let Some(tree) = crate::syntax::parse(&document.text) else {
         return Vec::new();
     };
     let source = tree.root_node();
