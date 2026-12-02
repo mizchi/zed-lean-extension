@@ -299,12 +299,14 @@ fn proxies_tracks_cursor_and_writes_goals() {
                 .is_some_and(|id| id.starts_with(OWN_ID_PREFIX))
     }));
 
-    let text = wait_for_file(&goals_file, |t| t.contains("## Goal"));
+    let text = wait_for_file(&goals_file, |t| {
+        t.contains("## Goal") && t.contains("## Expected type")
+    });
     assert!(text.contains("A.lean:4:3"), "{text}");
     assert!(text.contains("x : Nat\n⊢ x = x"), "{text}");
     // The expected type keeps its full local context, so it remains useful
     // even when its target text matches the tactic goal.
-    assert!(text.contains("Expected type"), "{text}");
+    assert!(text.contains("## Expected type"), "{text}");
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -777,7 +779,7 @@ fn disabling_infoview_keeps_unicode_input_hovers_status_and_reference_available(
     let by_id = |id| received.iter().find(|msg| msg["id"] == id).unwrap();
     assert_eq!(
         by_id(1)["result"]["capabilities"]["executeCommandProvider"]["commands"],
-        json!(["lean.original", SHOW_ABBREVIATIONS])
+        json!(["lean.original", SHOW_ABBREVIATIONS, RESTART_FILE])
     );
     let hover = by_id(3)["result"]["contents"]["value"].as_str().unwrap();
     assert!(
@@ -942,6 +944,7 @@ fn unicode_hover_hints_preserve_native_content_and_respect_feature_switches() {
 
 const SHOW_ABBREVIATIONS: &str = "Lean 4: Show Unicode Input Abbreviations";
 const OPEN_INFOVIEW: &str = "Lean 4: Open InfoView";
+const RESTART_FILE: &str = "lean4mz.restartFile";
 
 fn expected_commands(show_document: bool) -> Vec<&'static str> {
     let mut commands = vec!["lean.original"];
@@ -956,12 +959,78 @@ fn expected_commands(show_document: bool) -> Vec<&'static str> {
         "Lean 4: Toggle Instance Assumptions",
         "Lean 4: Toggle Inaccessible Assumptions",
         "Lean 4: Toggle Let Values",
+        RESTART_FILE,
     ]);
     commands
 }
 
 fn execute_command(id: Value, command: &str) -> Value {
     json!({"jsonrpc": "2.0", "id": id, "method": "workspace/executeCommand", "params": {"command": command}})
+}
+
+#[test]
+fn restarts_only_the_requested_open_document_with_its_unsaved_text() {
+    let mut config = Config::new(PathBuf::from("unused.md"));
+    config.infoview = false;
+    let (observed, requests) = mpsc::channel();
+    let mut proxy = Proxy::start_with(config, move |input, mut output| {
+        thread::spawn(move || {
+            for message in messages(input) {
+                if let Some(id) = message.get("id") {
+                    framing::write_message(
+                        &mut output,
+                        &json!({"jsonrpc": "2.0", "id": id, "result": null}),
+                    )
+                    .unwrap();
+                }
+                if observed.send(message).is_err() {
+                    break;
+                }
+            }
+        });
+    });
+    let target = "file:///tmp/Target.lean";
+    let other = "file:///tmp/Other.lean";
+    let opened = |uri| {
+        json!({"jsonrpc": "2.0", "method": "textDocument/didOpen", "params": {
+            "textDocument": {"uri": uri, "languageId": "Lean 4", "version": 1, "text": "-- saved"}
+        }})
+    };
+    proxy.send([
+        opened(target),
+        opened(other),
+        json!({"jsonrpc": "2.0", "method": "textDocument/didChange", "params": {
+            "textDocument": {"uri": target, "version": 2}, "contentChanges": [{"text": "#eval 42"}]
+        }}),
+        json!({"jsonrpc": "2.0", "id": 1, "method": "workspace/executeCommand", "params": {
+            "command": RESTART_FILE, "arguments": [target]
+        }}),
+        execute_command(json!(2), RESTART_FILE),
+        json!({"jsonrpc": "2.0", "id": 3, "method": "workspace/executeCommand", "params": {
+            "command": RESTART_FILE, "arguments": ["file:///tmp/Closed.lean"]
+        }}),
+        json!({"jsonrpc": "2.0", "id": 4, "method": "test/barrier"}),
+    ]);
+    let replies = proxy.receive_until(|messages| messages.iter().any(|m| m["id"] == 4));
+    assert_eq!(replies.len(), 4, "{replies:?}");
+    assert!(replies[0].get("result").is_some());
+    assert!(replies[1].get("error").is_some());
+    assert!(replies[2].get("error").is_some());
+
+    let received: Vec<_> = std::iter::from_fn(|| Some(requests.recv_timeout(TIMEOUT).unwrap()))
+        .take_while(|message| message["method"] != "test/barrier")
+        .collect();
+    assert_eq!(received.len(), 5, "{received:?}");
+    assert_eq!(received[3]["method"], "textDocument/didClose");
+    assert_eq!(received[3]["params"]["textDocument"]["uri"], target);
+    assert_eq!(received[4]["method"], "textDocument/didOpen");
+    assert_eq!(
+        received[4]["params"],
+        json!({
+            "textDocument": {"uri": target, "languageId": "Lean 4", "version": 2, "text": "#eval 42"},
+            "dependencyBuildMode": "once",
+        })
+    );
 }
 
 #[test]
@@ -1185,7 +1254,7 @@ fn opens_the_complete_reference_on_demand_and_preserves_lean_commands() {
 }
 
 #[test]
-fn only_display_toggles_are_advertised_without_show_document_support() {
+fn restart_and_display_toggles_are_advertised_without_show_document_support() {
     let dir = temp_dir("reference-unsupported");
     let mut config = Config::new(dir.join("InfoView.md"));
     config.auto_open = false;

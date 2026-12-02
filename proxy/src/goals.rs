@@ -217,6 +217,15 @@ impl<'a> Worker<'a> {
                 }
                 self.refresh(&uri);
             }
+            Event::Restarted { uri } => {
+                self.stopped_uri = self.stopped_uri.take().filter(|stopped| stopped != &uri);
+                self.diagnostics.remove(&uri);
+                if self.is_cursor_uri(&uri) {
+                    self.release_session();
+                    self.write();
+                }
+                self.refresh(&uri);
+            }
             Event::Diagnostics {
                 uri,
                 version,

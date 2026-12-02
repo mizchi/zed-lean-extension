@@ -208,6 +208,13 @@ export class InteractiveView {
       if (!this.documents.has(uri)) throw new Error('Lean document is closed.')
     }
     switch (method) {
+      case 'restartFile':
+        requireOpen(uri)
+        return this.transport.lean(
+          'workspace/executeCommand',
+          { command: 'lean4mz.restartFile', arguments: [uri] },
+          signal,
+        )
       case 'createRpcSession': {
         requireOpen(uri)
         const { sessionId } = await this.transport.lean('$/lean/rpc/connect', { uri }, signal)

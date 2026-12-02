@@ -64,13 +64,11 @@ pub fn forward(shared: &Shared, input: impl Read) -> io::Result<()> {
         match method {
             "initialize" => {
                 on_initialize(shared, &mut input, params);
-                if input.abbreviations.is_some() || input.show_document || shared.config.infoview {
-                    shared.state().initialize_request = msg.request_id().map(|id| Initialization {
-                        id: RequestId::of(id),
-                        completions: input.abbreviations.is_some(),
-                        show_document: input.show_document,
-                    });
-                }
+                shared.state().initialize_request = msg.request_id().map(|id| Initialization {
+                    id: RequestId::of(id),
+                    completions: input.abbreviations.is_some(),
+                    show_document: input.show_document,
+                });
                 if shared.config.status {
                     status::announce_silent(&mut value["params"]);
                 }
@@ -125,11 +123,19 @@ pub fn forward(shared: &Shared, input: impl Read) -> io::Result<()> {
                 // Source actions requested on save need not refer to the cursor.
                 if params.pointer("/context/only").is_none() {
                     track_cursor(shared, params, "/range/start");
+                    if let (Some(id), Some(uri)) = (msg.request_id(), text_document_uri(params)) {
+                        let mut state = shared.state();
+                        if state.documents.get(uri).is_some() {
+                            state.restart_actions.insert(RequestId::of(id), uri.into());
+                        }
+                    }
                 }
             }
             "$/cancelRequest" => {
                 if let Some(id) = params.get("id") {
-                    hover::cancel(shared, &RequestId::of(id));
+                    let id = RequestId::of(id);
+                    shared.state().restart_actions.remove(&id);
+                    hover::cancel(shared, &id);
                 }
             }
             "textDocument/hover" => {
@@ -160,7 +166,7 @@ pub fn forward(shared: &Shared, input: impl Read) -> io::Result<()> {
                     .and_then(commands::parse)
                 {
                     if let Some(id) = msg.request_id() {
-                        commands::execute(shared, id, command, input.show_document);
+                        commands::execute(shared, id, command, params, input.show_document);
                     }
                     continue;
                 }

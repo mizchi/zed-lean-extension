@@ -120,6 +120,7 @@ impl zed::Extension for LeanInfoView {
             root.join(".lake/InfoView.md")
                 .to_string_lossy()
                 .into_owned(),
+            "--no-auto-open".into(),
             "--".into(),
         ];
         if let Some((path, arguments)) = settings.binary.and_then(|b| Some((b.path?, b.arguments)))

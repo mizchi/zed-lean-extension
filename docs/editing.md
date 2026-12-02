@@ -1,0 +1,42 @@
+# Editing Lean 4 in Zed
+
+English · [日本語](editing.ja.md) · [README](../README.md)
+
+Open a `.lean` file to get Lean syntax highlighting, indentation, bracket matching, Unicode input, snippets, and language-server feedback. You can write and check code directly in the editor. For a separate view of goals and evaluation results, see [InfoView in Zed](infoview.md).
+
+## Write a declaration
+
+Type `theorem` or `example` and select the snippet from Zed's completions. There are also snippets for `def`, `instance`, `structure`, `have`, and `calc`. Tab through the fields after inserting a snippet. The language grammar highlights commands and tactic syntax, matches pairs such as `⟨⟩`, and indents common block starters such as `by`, `do`, and `where`. [All snippets](../snippets/lean%204.json)
+
+For a small example, type the arrow as `\to` followed by a space. Move the cursor to `exact hp` to see the hypothesis `hp : p` and goal `⊢ p` in the tactic-state hover.
+
+```lean
+theorem editingDemo (p : Prop) : p → p := by
+  intro hp
+  exact hp
+```
+
+## Enter and look up Unicode characters
+
+| Type in a Lean buffer | Result |
+| --- | --- |
+| `\to` then Space | `→` followed by a space |
+| `\alpha` then Space | `α` followed by a space |
+| `\all` then Space | `∀` followed by a space |
+| `\<>` | `⟨⟩` with the cursor between the brackets |
+
+Start typing `\alp` to look for a completion. Hover over an existing symbol such as `→` to see its input abbreviations. For the full list, focus a Lean file and run **lsp command selector: toggle → Lean 4: Show Unicode Input Abbreviations**. This opens `.lake/AbbreviationView.md`. [Abbreviation table](../proxy/data/abbreviations.json)
+
+## Read diagnostics and navigate
+
+Enable inline diagnostics in Zed to read Lean's feedback beside the source. A completed proof appears as **✅ Goals accomplished**. Replace `exact hp` with `sorry` to see the warning, or with `exact missingName` to see an error. Restore `exact hp` to clear it. The proxy also formats Lean's `Try this:` suggestions on one line so they are readable in inline diagnostics.
+
+Use Zed's **Go to Definition** on a symbol in the source. For definitions referenced in a rendered goal, use the **Definitions** links under the goal. [InfoView navigation](infoview.md#follow-source-and-definition-links)
+
+## Restart the current file
+
+With a `.lean` file focused, open Zed's command palette and run **editor: toggle code actions**. Select **Lean 4: Restart File**. Lean checks the current buffer again, including unsaved edits. In a Lake project this also asks Lake to rebuild changed dependencies of that file. Other open files and the language server stay running.
+
+## Open standalone and Lake projects
+
+A standalone file uses `lean --server`. For a project with a `lakefile.toml` or `lakefile.lean`, open the folder containing the Lake file so the extension can use `lake serve --`. Run `lake build` when you need to build the entire project. If both Lean extensions are installed, select `lean4mz-lsp` in the project's settings. [Choose the language server](../README.md#use-alongside-the-gallery-extension)

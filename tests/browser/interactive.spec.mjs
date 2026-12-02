@@ -1,5 +1,6 @@
 import { expect } from '@playwright/test'
-import { readFile } from 'node:fs/promises'
+import { readFile, writeFile } from 'node:fs/promises'
+import path from 'node:path'
 import { test } from './infoview.fixture.mjs'
 
 test('type popup shows the type of a hovered subexpression', async ({ page, infoview }) => {
@@ -52,4 +53,21 @@ test('ProofWidgets HTML renders an expression returned by Lean RPC', async ({ pa
   expect(infoview.methods).toContain('ProofWidgets.ppExprTagged')
   await page.reload()
   await expect(summary).toBeVisible()
+})
+
+test('Restart File recovers a failed import and preserves the unsaved buffer', async ({ page, infoview }) => {
+  await infoview.replaceInBuffer('import Lean.Widget.Commands', 'import RestartFixture\nimport Lean.Widget.Commands')
+  await infoview.replaceInBuffer(
+    'import ProofWidgets.Component.HtmlDisplay',
+    'import ProofWidgets.Component.HtmlDisplay\n\n#eval restartValue + 7',
+  )
+  await infoview.openAt('#eval restartValue')
+  const restart = page.getByRole('button', { name: 'Restart File', exact: true })
+  await expect(restart).toBeVisible({ timeout: 15000 })
+  const url = page.url()
+  await writeFile(path.join(infoview.cwd, 'RestartFixture.lean'), 'def restartValue : Nat := 35\n')
+  await restart.click()
+  await expect(page.getByText('42', { exact: true }).first()).toBeVisible({ timeout: 15000 })
+  expect(page.url()).toBe(url)
+  expect(await readFile(infoview.source, 'utf8')).toBe('-- saved buffer\n')
 })

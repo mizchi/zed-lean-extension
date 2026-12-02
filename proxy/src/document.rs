@@ -18,6 +18,7 @@ struct Line {
 pub struct Document {
     pub text: String,
     pub version: i64,
+    pub language_id: String,
     lines: Vec<Line>,
 }
 
@@ -33,6 +34,7 @@ impl Document {
         let mut doc = Self {
             text,
             version,
+            language_id: "lean4".into(),
             lines,
         };
         doc.refresh_context(0, doc.lines.len());
@@ -122,13 +124,15 @@ impl Documents {
 
     pub fn open(&mut self, params: &Value) -> Option<()> {
         let doc = params.get("textDocument")?;
-        self.docs.insert(
-            doc.get("uri")?.as_str()?.to_owned(),
-            Arc::new(Document::new(
-                doc.get("text")?.as_str()?.to_owned(),
-                doc.get("version").and_then(Value::as_i64).unwrap_or(0),
-            )),
+        let mut document = Document::new(
+            doc.get("text")?.as_str()?.to_owned(),
+            doc.get("version").and_then(Value::as_i64).unwrap_or(0),
         );
+        if let Some(language_id) = doc.get("languageId").and_then(Value::as_str) {
+            document.language_id = language_id.into();
+        }
+        self.docs
+            .insert(doc.get("uri")?.as_str()?.to_owned(), Arc::new(document));
         Some(())
     }
 
@@ -151,7 +155,7 @@ impl Documents {
         for change in params.get("contentChanges")?.as_array()? {
             let text = change.get("text").and_then(Value::as_str).unwrap_or("");
             let Some(range) = change.get("range") else {
-                *doc = Document::new(text.to_owned(), doc.version);
+                doc.replace(0..doc.text.len(), text);
                 last = None;
                 continue;
             };

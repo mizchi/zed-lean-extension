@@ -1,0 +1,50 @@
+# ブラウザで証明を対話的に調べる
+
+[English](interactive-infoview.md) · 日本語 · [README](../README.ja.md)
+
+ブラウザ版 InfoView では、部分式の型を調べたり、トレースを展開したり、証明位置をピン留めしたり、ProofWidgets を操作したりできます。公式の Lean InfoView のフロントエンドを使い、Zed と同じ Lean サーバーにつなぐため、未保存の編集も反映されます。[Markdown 版](infoview.ja.md) と同時に開いておくこともできます。
+
+## ブラウザ版を開く
+
+Node.js 24 以降をインストールし、Zed から `node` を起動できるようにします。`.lean` ファイルにフォーカスし、**lsp command selector: toggle → Lean 4: Open Interactive InfoView** を実行すると既定のブラウザが開きます。ブラウザ側のピン操作で、Zed のカーソルを別の行に動かしたあとも現在の証明位置を表示しておけます。
+
+Lean のファイル処理が止まってブラウザに **Restart File** が出たら、クリックしてそのファイルを再検査できます。Lake プロジェクトで不足していた import の追加や修正を反映するときにも使えます。[Zed から再検査する](editing.ja.md#開いているファイルを再検査する)
+
+接続先は Lean を実行しているマシンのループバックです。プロジェクトのウィジェットが供給する JavaScript をブラウザで実行するため、信頼できる Lean プロジェクトで開きます。Lean の言語サーバーを再起動した場合は、Zed から **Lean 4: Open Interactive InfoView** をもう一度実行します。[Lean InfoView のフロントエンド](https://github.com/leanprover/vscode-lean4/tree/v0.0.244/lean4-infoview)
+
+## サンプルプロジェクトを試す
+
+このリポジトリのチェックアウトでサンプルの ProofWidgets4 依存をビルドし、Lake プロジェクトを Zed で開きます。
+
+```sh
+lake -d tests/browser build ProofWidgets.Component.HtmlDisplay
+zed tests/browser
+```
+
+[Demo.lean](../tests/browser/Demo.lean) を開きます。Restricted Mode が表示されたら、サンプルフォルダーを信頼して Lean を起動します。
+
+### 部分式の型を調べる
+
+Zed で最後の `rfl` の先頭にカーソルを置きます。ブラウザでゴール `⊢ n = n` の `n` にマウスを合わせると、ポップアップに `n : Nat` が表示されます。マウスを離すと閉じます。
+
+### トレースを展開する
+
+**All Messages** を開き、**Parent trace** を展開すると **Expanded trace child** が現れます。展開した時点でブラウザが Lean から子トレースを取得します。もう一度クリックすると折りたためます。
+
+![ブラウザ版 InfoView の Nat 型ポップアップと展開したトレース](images/interactive-infoview.png)
+
+### ProofWidgets を操作する
+
+1. `#widget counter` の行にカーソルを置くと、**Count 3** が表示されます。Zed で `initial := 3` を `initial := 9` に変えると、保存前に **Count 9** になります。ボタンを押すと **Count 10** に変わります。
+2. `#html (do` の行に移り、ブラウザで **Library widget** を開きます。ProofWidgets4 が生成した HTML と、Lean が RPC で返した式 `1 + 3` が表示されます。
+
+## 表示先ごとに使える操作
+
+| 機能 | Zed の Markdown ペイン | ブラウザ版 InfoView |
+| --- | --- | --- |
+| ゴール・仮定・診断・評価結果 | Zed 内のライブプレビュー | ブラウザ内の対話表示 |
+| 証明位置を固定する | **Lean 4: Toggle InfoView Updates** でペイン全体を一時停止 | 複数箇所をピン留め |
+| 部分式の型や遅延トレースを調べる | テキスト表示と定義へのリンク | 型のポップアップとトレースの展開 |
+| プロジェクトのウィジェット | Markdown の代替テキスト | JavaScript・React の操作 |
+
+Lake プロジェクトの言語サーバーはこの拡張から起動できます。VS Code 版にある import ツリー、被 import ツリー、elan と Lake の管理画面は未移植です。[VS Code 版 v0.0.244 のコマンド一覧](https://github.com/leanprover/vscode-lean4/blob/v0.0.244/vscode-lean4/package.json)
