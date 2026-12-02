@@ -8,6 +8,23 @@ Its InfoView shows proof goals, local hypotheses, expected types, and `#eval` re
 
 ![Zed shows Lean code on the left and the goal ⊢ triangle 4 = 10 and evaluation result 21 in InfoView on the right](docs/images/zed-infoview.jpg)
 
+## Features
+
+| Feature | What you can do | Guide |
+| --- | --- | --- |
+| Lean editing | Use syntax highlighting, indentation, bracket matching, snippets, and language-server completions. | [Editing Lean 4](docs/editing.md#write-a-declaration) |
+| Unicode input | Expand abbreviations like `\to`, complete partial input, and look up symbols on hover or in a reference table. | [Unicode abbreviations](docs/editing.md#enter-and-look-up-unicode-characters) |
+| Diagnostics and navigation | See proof status, warnings, errors, and tactic goals in the editor. Jump from a name to its definition. | [Diagnostics and navigation](docs/editing.md#read-diagnostics-and-navigate) |
+| InfoView beside your code | Follow proof goals, hypotheses, expected types, and `#eval` results as you edit. Pause the view or change what it shows. | [Markdown InfoView](docs/infoview.md) |
+| Interactive InfoView | Hover to inspect subexpression types, pin proof positions, expand traces, and interact with ProofWidgets in the browser. | [Browser InfoView](docs/interactive-infoview.md) |
+
+<details>
+<summary>Browser InfoView screenshot</summary>
+
+![The browser InfoView shows a Nat type popup for n and an expanded trace with a child message](docs/images/interactive-infoview.png)
+
+</details>
+
 ## Install
 
 Install Zed, then install Lean with elan. Check that `zed --version` and `lean --version` work in your terminal. To use the interactive browser view, also install Node.js 24 or later. [Lean installation guide](https://lean-lang.org/install/) · [Zed CLI setup](https://zed.dev/docs/reference/cli)
@@ -89,46 +106,6 @@ The extension ID is `lean4mz`. You can install it in the same Zed profile as `le
   }
 }
 ```
-
-## Subexpression types, traces, and ProofWidgets
-
-Focus a Lean file and use **lsp command selector: toggle → Lean 4: Open Interactive InfoView**. Zed opens the official Lean InfoView in your default browser. It follows the cursor and unsaved edits through the same language server Zed uses. You can keep the Markdown pane open alongside it.
-
-| Feature | How to use it |
-| --- | --- |
-| Subexpression types | Hover over a variable or expression in a goal to see its type. |
-| Traces | Open **All Messages** and click the disclosure arrow on a trace. InfoView fetches its children from Lean and displays them. |
-| ProofWidgets | Move the cursor to a `#widget` command or a ProofWidgets4 `#html` command. You can interact with the React component, including its buttons and disclosure controls. |
-
-![The browser InfoView shows a Nat type popup for n and an expanded trace with a child message](docs/images/interactive-infoview.png)
-
-Open the interactive view in Lean projects you trust, since it runs JavaScript from project widgets in your browser. The InfoView library is served over loopback for local development with Zed and Lean on the same machine. Reopen the browser view with the same command after restarting the language server.
-
-## Control the Markdown pane
-
-Focus the Lean source and open **lsp command selector: toggle** from the command palette. Search for one of the following commands and press Enter. Run the same command again to restore the previous setting.
-
-| Command (all start with `Lean 4: Toggle`) | Behavior |
-| --- | --- |
-| `InfoView Updates` | Pause the entire right pane while editing in the left pane. Resume to catch up with the current cursor and unsaved edits. |
-| `Expected Type` | Show the expected type at the cursor. |
-| `All Messages` | Show messages from the entire file. Diagnostics at the cursor remain visible. |
-| `Type Assumptions` / `Instance Assumptions` | Toggle type-variable assumptions and type class instances independently. |
-| `Inaccessible Assumptions` / `Let Values` | Toggle assumptions whose names contain `✝` and the values of local `let` bindings independently. |
-
-These settings apply for the language server session. Changes made while the pane is paused take effect when it resumes. The assumption filters use structured goals from Lean. With older servers that return plain-text goals, the pane displays that text as provided.
-
-## VS Code feature comparison
-
-Proof goals, expected types, diagnostics, go to definition, and Unicode abbreviations are available in Zed. Use the **Definitions** links below the goal to jump to a definition. The comparison uses version 0.0.244 of the official VS Code extension. [VS Code command list](https://github.com/leanprover/vscode-lean4/blob/v0.0.244/vscode-lean4/package.json)
-
-| VS Code feature | Support in Zed |
-| --- | --- |
-| Pause InfoView and toggle what it displays | The seven commands above control the Markdown pane. Pausing freezes the entire pane. |
-| Pin multiple proof positions | Pins are available in the browser InfoView. The Markdown pane can pause at the current position. |
-| Hover to see subexpression types and expand traces | Both are available in the browser InfoView. Children are fetched when you expand a trace. |
-| Interactive ProofWidgets | The browser executes project widgets. The Markdown pane shows fallback text. |
-| Import and imported-by trees, elan and Lake management UI | Pending. The extension can start the language server for Lake projects. |
 
 ## Contributing
 

@@ -8,6 +8,23 @@ InfoView では、カーソル位置の証明ゴール・仮定・期待され�
 
 ![Zed の左ペインで三角数を定義し、右の InfoView で証明ゴール「⊢ triangle 4 = 10」と評価値 21 を表示している](docs/images/zed-infoview.jpg)
 
+## 機能一覧
+
+| 機能 | できること | 詳しい使い方 |
+| --- | --- | --- |
+| Lean の編集 | 構文ハイライト、インデント、括弧の対応、スニペット、言語サーバーの補完を使う。 | [Zed で Lean 4 を書く](docs/editing.ja.md#宣言を書く) |
+| Unicode 入力 | `\to` などの略記を展開し、途中まで入力した略記を補完する。ホバーや一覧で記号を調べる。 | [Unicode 略記](docs/editing.ja.md#unicode-を入力検索する) |
+| 診断と定義への移動 | エディターで証明の状態、警告、エラー、タクティクのゴールを確認し、名前の定義に移動する。 | [診断と定義への移動](docs/editing.ja.md#診断を読む定義に移動する) |
+| コードの隣の InfoView | ゴール、仮定、期待型、`#eval` の結果を確認する。更新の一時停止や表示項目の切り替えもできる。 | [Markdown 版 InfoView](docs/infoview.ja.md) |
+| 対話型 InfoView | ブラウザで部分式の型を調べ、証明位置をピン留めし、トレースや ProofWidgets を操作する。 | [ブラウザ版 InfoView](docs/interactive-infoview.ja.md) |
+
+<details>
+<summary>ブラウザ版 InfoView のスクリーンショット</summary>
+
+![ブラウザの InfoView で変数 n の型 Nat を表示し、Parent trace を展開して子トレースを表示している](docs/images/interactive-infoview.png)
+
+</details>
+
 ## インストール
 
 Zed をインストールし、elan で Lean を入れる。ターミナルで `zed --version` と `lean --version` が通ることを確認する。ブラウザの対話型 InfoView を使う場合は Node.js 24 以降も用意する。[Lean のインストール](https://lean-lang.org/install/) · [Zed CLI の設定](https://zed.dev/docs/reference/cli)
@@ -89,46 +106,6 @@ v0.1.0 ですでに `InfoView.md` が開いている場合は手順2から進め
   }
 }
 ```
-
-## 部分式の型・トレース・ProofWidgets
-
-Lean ファイルにカーソルを置き、コマンドパレットで **lsp command selector: toggle → Lean 4: Open Interactive InfoView** を選ぶ。既定ブラウザに公式 Lean InfoView が開き、Zed と同じ Lean サーバーのカーソル位置・未保存の編集を表示する。Zed 内の Markdown ペインも併用できる。
-
-| 試すこと | 操作 |
-| --- | --- |
-| 部分式の型 | ゴールに含まれる変数や式にマウスを置くと、ポップアップにその部分式の型が出る。 |
-| トレース | **All Messages** を開き、トレース行の三角をクリックする。Lean から子ノードを取得して展開する。 |
-| ProofWidgets | `#widget` や ProofWidgets4 の `#html` の行にカーソルを置く。表示された React コンポーネントのボタンや開閉項目を操作できる。 |
-
-![ブラウザの InfoView で変数 n の型 Nat を表示し、Parent trace を展開して子トレースを表示している](docs/images/interactive-infoview.png)
-
-この画面は信頼する Lean プロジェクトで開く。プロジェクトが提供したウィジェットの JavaScript をブラウザで実行する。InfoView のライブラリはローカル配信され、Zed と Lean を同じマシンで使うローカル開発向けに、接続先をループバックに限定している。Zed の言語サーバーを再起動したら、同じコマンドで開き直す。
-
-## Markdown ペインの表示を切り替える
-
-Lean ソース側にフォーカスを置き、コマンドパレットで **lsp command selector: toggle** を開く。次の名前で検索し、Enter で実行する。同じコマンドをもう一度実行すると元の表示に戻る。
-
-| コマンド（先頭の `Lean 4: Toggle` は共通） | 動作 |
-| --- | --- |
-| `InfoView Updates` | 右ペイン全体を一時停止する。左で証明を編集しても表示は固定され、再開すると現在のカーソル位置と未保存の編集に追従する。 |
-| `Expected Type` | カーソル位置の期待型を表示する。 |
-| `All Messages` | ファイル全体のメッセージ一覧を表示する。カーソル位置の診断は引き続き読める。 |
-| `Type Assumptions` / `Instance Assumptions` | 型変数の仮定と型クラスのインスタンスを個別に表示する。 |
-| `Inaccessible Assumptions` / `Let Values` | 名前に `✝` が付く仮定と、ローカルの `let` 束縛の値を個別に表示する。 |
-
-表示の選択は言語サーバーのセッション中有効。一時停止中の設定変更は再開時に反映する。仮定のフィルターには Lean が返す構造化ゴールを使う。旧サーバーがプレーンテキストだけを返す場合は、そのテキストをそのまま表示する。
-
-## VS Code 版との対応
-
-比較対象は公式拡張 v0.0.244。証明ゴール、期待型、診断、定義への移動、Unicode 略記は Zed でも使える。定義への移動はゴール下の **Definitions** リンクから行う。[公式版のコマンド一覧](https://github.com/leanprover/vscode-lean4/blob/v0.0.244/vscode-lean4/package.json)
-
-| 公式版の機能 | Zed での対応 |
-| --- | --- |
-| InfoView の一時停止・表示項目の切り替え | 上の7コマンド。Zed では表示中の Markdown 全体を一時停止する。 |
-| 複数の証明位置のピン留め | ブラウザ版のピンで固定できる。Markdown ペインは現在の表示の一時停止に対応。 |
-| 部分式にマウスを合わせて型を表示・トレースを展開 | ブラウザ版でホバーによる型表示と遅延トレースの展開に対応。 |
-| ProofWidgets の対話 UI | ブラウザ版でプロジェクトのウィジェットを実行する。Markdown ペインには代替テキストを表示する。 |
-| モジュールの import / imported-by ツリー、elan・Lake の管理画面 | 未移植。Lake プロジェクトの言語サーバーは起動できる。 |
 
 ## 開発・コントリビュート
 

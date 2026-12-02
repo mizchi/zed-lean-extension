@@ -1,0 +1,38 @@
+# Zed で Lean 4 を書く
+
+[English](editing.md) · 日本語 · [README](../README.ja.md)
+
+`.lean` ファイルを開くと、構文ハイライト、インデント、括弧の対応、Unicode 入力、スニペット、言語サーバーによる診断を使えます。ゴールや評価結果を隣に並べて読むには、[Zed 内の InfoView](infoview.ja.md) を開きます。
+
+## 宣言を書く
+
+`theorem` や `example` と入力し、Zed の補完からスニペットを選びます。`def`、`instance`、`structure`、`have`、`calc` などのスニペットもあります。挿入後は Tab キーで入力欄を移動できます。文法はコマンドとタクティクをハイライトし、`⟨⟩` などの括弧や、`by`、`do`、`where` に続くブロックのインデントを扱います。[スニペット一覧](../snippets/lean%204.json)
+
+次の例で、矢印は `\to` のあとにスペースを入力すると書けます。`exact hp` にマウスを合わせると、ソース上のホバーで仮定 `hp : p` とゴール `⊢ p` を確認できます。
+
+```lean
+theorem editingDemo (p : Prop) : p → p := by
+  intro hp
+  exact hp
+```
+
+## Unicode を入力・検索する
+
+| Lean バッファーでの入力 | 結果 |
+| --- | --- |
+| `\to` のあとにスペース | `→` とスペース |
+| `\alpha` のあとにスペース | `α` とスペース |
+| `\all` のあとにスペース | `∀` とスペース |
+| `\<>` | `⟨⟩` が入り、カーソルは括弧の内側 |
+
+`\alp` まで入力すると補完候補から探せます。すでに書かれている `→` などの記号にマウスを合わせると、対応する略記を確認できます。一覧を開くには、Lean ファイルで **lsp command selector: toggle → Lean 4: Show Unicode Input Abbreviations** を実行します。`.lake/AbbreviationView.md` が開きます。[略記テーブル](../proxy/data/abbreviations.json)
+
+## 診断を読む・定義に移動する
+
+Zed のインライン診断を有効にすると、ソースの横で結果を確認できます。証明が完了すると **✅ Goals accomplished** が表示されます。`exact hp` を `sorry` に変えると警告、`exact missingName` に変えるとエラーが出ます。`exact hp` に戻すと解消します。Lean の `Try this:` も、インラインで読めるよう一行に整形されます。
+
+ソース中の名前には Zed の **Go to Definition** を使えます。ゴールに現れる名前から移動するには、InfoView のゴール下にある **Definitions** を使います。[InfoView のリンク](infoview.ja.md#ソースと定義に移動する)
+
+## 単独ファイルと Lake プロジェクトを開く
+
+単独ファイルでは `lean --server` が起動します。`lakefile.toml` または `lakefile.lean` がある場合は、そのファイルがあるフォルダーを Zed で開くと `lake serve --` が使われます。依存ライブラリをビルドする必要があるときは `lake build` を実行し、Zed で言語サーバーを再起動します。Lean 拡張を両方入れている場合は、プロジェクト設定で `lean4mz-lsp` を選びます。[言語サーバーの切り替え](../README.ja.md#本家の-lean-4-拡張と使い分ける)
