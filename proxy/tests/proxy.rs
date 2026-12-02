@@ -949,7 +949,12 @@ const RESTART_FILE: &str = "lean4mz.restartFile";
 fn expected_commands(show_document: bool) -> Vec<&'static str> {
     let mut commands = vec!["lean.original"];
     if show_document {
-        commands.extend([SHOW_ABBREVIATIONS, OPEN_INFOVIEW]);
+        commands.extend([
+            SHOW_ABBREVIATIONS,
+            OPEN_INFOVIEW,
+            "Lean 4: Open Interactive InfoView",
+            "Lean 4: Search Loogle",
+        ]);
     }
     commands.extend([
         "Lean 4: Toggle InfoView Updates",
@@ -966,6 +971,46 @@ fn expected_commands(show_document: bool) -> Vec<&'static str> {
 
 fn execute_command(id: Value, command: &str) -> Value {
     json!({"jsonrpc": "2.0", "id": id, "method": "workspace/executeCommand", "params": {"command": command}})
+}
+
+#[test]
+fn browser_commands_explain_how_to_enable_them_without_node() {
+    let mut proxy = Proxy::start(Config::new(
+        temp_dir("browser-commands").join("InfoView.md"),
+    ));
+    proxy.send([
+        json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {
+            "capabilities": {"window": {"showDocument": {"support": true}}}
+        }}),
+    ]);
+    let initialized = proxy.receive_until(|messages| messages.iter().any(|msg| msg["id"] == 1));
+    let commands = initialized
+        .iter()
+        .find(|msg| msg["id"] == 1)
+        .unwrap()
+        .pointer("/result/capabilities/executeCommandProvider/commands")
+        .and_then(Value::as_array)
+        .unwrap();
+
+    for command in ["Lean 4: Open Interactive InfoView", "Lean 4: Search Loogle"] {
+        assert!(
+            commands.contains(&json!(command)),
+            "{command} is missing from the selector"
+        );
+        proxy.send([execute_command(json!(command), command)]);
+        let replies =
+            proxy.receive_until(|messages| messages.iter().any(|msg| msg["id"] == command));
+        let error = replies.iter().find(|msg| msg["id"] == command).unwrap()["error"]["message"]
+            .as_str()
+            .unwrap();
+        assert!(error.contains("Node.js 24"), "{error}");
+        assert!(error.contains("restart Zed"), "{error}");
+        assert!(
+            !replies
+                .iter()
+                .any(|msg| msg["method"] == "window/showDocument")
+        );
+    }
 }
 
 #[test]

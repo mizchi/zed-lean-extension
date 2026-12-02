@@ -23,6 +23,7 @@ pub enum DisplayToggle {
 pub enum Command {
     ShowAbbreviations,
     OpenInfoView,
+    OpenBrowserView,
     RestartFile,
     Toggle(DisplayToggle),
 }
@@ -35,6 +36,11 @@ const COMMANDS: &[(&str, Command)] = &[
         Command::ShowAbbreviations,
     ),
     ("Lean 4: Open InfoView", Command::OpenInfoView),
+    (
+        "Lean 4: Open Interactive InfoView",
+        Command::OpenBrowserView,
+    ),
+    ("Lean 4: Search Loogle", Command::OpenBrowserView),
     (
         "Lean 4: Toggle InfoView Updates",
         Command::Toggle(DisplayToggle::Updates),
@@ -92,7 +98,7 @@ pub fn announce(response: &mut Value, infoview: bool, show_document: bool) {
         for &(name, command) in COMMANDS {
             let supported = match command {
                 Command::ShowAbbreviations => show_document,
-                Command::OpenInfoView => show_document && infoview,
+                Command::OpenInfoView | Command::OpenBrowserView => show_document && infoview,
                 Command::Toggle(_) => infoview,
                 Command::RestartFile => true,
             };
@@ -122,7 +128,9 @@ pub fn append_restart_action(response: &mut Value, uri: &str) {
 pub fn execute(shared: &Shared, id: &Value, command: Command, params: &Value, show_document: bool) {
     let path = match command {
         Command::RestartFile => return restart_file(shared, id, params),
-        Command::OpenInfoView | Command::Toggle(_) if !shared.config.infoview => {
+        Command::OpenInfoView | Command::OpenBrowserView | Command::Toggle(_)
+            if !shared.config.infoview =>
+        {
             fail(shared, id, "InfoView is disabled; enable infoview.enabled");
             return;
         }
@@ -135,6 +143,14 @@ pub fn execute(shared: &Shared, id: &Value, command: Command, params: &Value, sh
                 shared,
                 id,
                 "The client does not support window/showDocument",
+            );
+            return;
+        }
+        Command::OpenBrowserView => {
+            fail(
+                shared,
+                id,
+                "Install Node.js 24 or later, add node to PATH, and restart Zed to use this command.",
             );
             return;
         }

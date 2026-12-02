@@ -57,6 +57,10 @@ Lean 4 の **Inlay Hints** を有効にすると、処理中の範囲の先頭�
 
 単独ファイルでは `lean --server` が起動します。`lakefile.toml` または `lakefile.lean` がある場合は、そのファイルがあるフォルダーを Zed で開くと `lake serve --` が使われます。プロジェクト全体をビルドするときは `lake build` を実行します。Lean 拡張を両方入れている場合は、プロジェクト設定で `lean4mz-lsp` を選びます。[言語サーバーの切り替え](../README.ja.md#本家の-lean-4-拡張と使い分ける)
 
+## Mathlib のビルド済みファイルを取得する
+
+import した Mathlib モジュールのビルド済みファイルがなく、Lean が検査を続けられない場合、Zed の診断に Lake プロジェクトのルートと `lake exe cache get` が表示されます。ターミナルで案内されたフォルダーからコマンドを実行し、対象ファイルのコードアクションで **Lean 4: Restart File** を選びます。[Mathlib プロジェクトのセットアップ](https://leanprover-community.github.io/install/project.html)
+
 ## 依存の自動再ビルドを設定する
 
 Lean 4.36 は、ファイルを開くと変更済みの依存を既定で再ビルドします。Lake プロジェクトで必要なときだけ再ビルドするには、`.zed/settings.json` で `automaticallyBuildDependencies` を `false` にします。

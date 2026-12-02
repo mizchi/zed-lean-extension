@@ -6,7 +6,9 @@
 
 ## ブラウザ版を開く
 
-Node.js 24 以降をインストールし、Zed から `node` を起動できるようにします。`.lean` ファイルにフォーカスし、**lsp command selector: toggle → Lean 4: Open Interactive InfoView** を実行すると既定のブラウザが開きます。ブラウザ側のピン操作で、Zed のカーソルを別の行に動かしたあとも現在の証明位置を表示しておけます。
+`.lean` ファイルにフォーカスし、**lsp command selector: toggle → Lean 4: Open Interactive InfoView** を実行すると既定のブラウザが開きます。ブラウザ側のピン操作で、Zed のカーソルを別の行に動かしたあとも現在の証明位置を表示しておけます。
+
+ブラウザを開くコマンドには、Lean を実行するマシンに Node.js 24 以降が必要です。LSP コマンド一覧に Node.js が必要と表示されたら、PATH に `node` を追加し、ターミナルで `node --version` を確認してから Zed を終了して開き直します。設定中も Lean の編集と Markdown 版 InfoView は使えます。
 
 Lean のファイル処理が止まってブラウザに **Restart File** が出たら、クリックしてそのファイルを再検査できます。Lake プロジェクトで不足していた import の追加や修正を反映するときにも使えます。[Zed から再検査する](editing.ja.md#開いているファイルを再検査する)
 

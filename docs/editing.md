@@ -57,6 +57,10 @@ With a `.lean` file focused, open Zed's command palette and run **editor: toggle
 
 A standalone file uses `lean --server`. For a project with a `lakefile.toml` or `lakefile.lean`, open the folder containing the Lake file so the extension can use `lake serve --`. Run `lake build` when you need to build the entire project. If both Lean extensions are installed, select `lean4mz-lsp` in the project's settings. [Choose the language server](../README.md#use-alongside-the-gallery-extension)
 
+## Recover missing Mathlib build artifacts
+
+If Lean cannot check a file because an imported Mathlib module has no build artifacts, Zed's diagnostic shows the Lake project root and the command `lake exe cache get`. Run that command in a terminal from the indicated folder, then choose **Lean 4: Restart File** from the affected file's code actions. [Mathlib project setup](https://leanprover-community.github.io/install/project.html)
+
 ## Control automatic dependency builds
 
 Lean 4.36 builds changed dependencies when opening a file by default. To build them on demand in a Lake project, set `automaticallyBuildDependencies` to `false` in `.zed/settings.json`.

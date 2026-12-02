@@ -107,12 +107,7 @@ new rpc.StreamMessageReader(child.stdout).listen((message) => {
   if (handled(message)) return
   if (initId !== undefined && message.id === initId && !message.method) {
     initId = undefined
-    if (message.result && available) {
-      view.init = message.result
-      const provider = (message.result.capabilities.executeCommandProvider ??= { commands: [] })
-      for (const command of commands.keys())
-        if (!provider.commands.includes(command)) provider.commands.push(command)
-    }
+    if (message.result && available) view.init = message.result
   }
   if (message.method) view.fromLean(message.method, message.params)
   void editor.write(message)

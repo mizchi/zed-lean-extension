@@ -8,25 +8,6 @@ Its InfoView shows proof goals, local hypotheses, expected types, and `#eval` re
 
 ![Zed shows Lean code on the left and the goal ⊢ triangle 4 = 10 and evaluation result 21 in InfoView on the right](docs/images/zed-infoview.jpg)
 
-## Features
-
-| Feature | What you can do | Guide |
-| --- | --- | --- |
-| Lean editing | Use syntax highlighting, indentation, bracket matching, snippets, and language-server completions. | [Editing Lean 4](docs/editing.md#write-a-declaration) |
-| Unicode input | Expand abbreviations like `\to`, complete partial input, and look up symbols on hover or in a reference table. | [Unicode abbreviations](docs/editing.md#enter-and-look-up-unicode-characters) |
-| Diagnostics and navigation | See proof status, warnings, errors, and tactic goals in the editor. Jump from a name to its definition. | [Diagnostics and navigation](docs/editing.md#read-diagnostics-and-navigate) |
-| Restart a file | Recheck the active Lean buffer and rebuild its changed Lake dependencies. | [Restart the current file](docs/editing.md#restart-the-current-file) |
-| InfoView beside your code | Follow proof goals, hypotheses, expected types, and `#eval` results as you edit. Pause the view or change what it shows. | [Markdown InfoView](docs/infoview.md) |
-| Interactive InfoView | Compare goals before and after a tactic, visit unfinished proofs, search traces, inspect subexpression types, and interact with ProofWidgets. | [Browser InfoView](docs/interactive-infoview.md) |
-| Lemma search | Search Lean and Mathlib by name or by an expression from a proof goal. | [Search Loogle](docs/interactive-infoview.md#search-for-lemmas-with-loogle) |
-
-<details>
-<summary>Browser InfoView screenshot</summary>
-
-![The browser InfoView shows a Nat type popup for n and an expanded trace with a child message](docs/images/interactive-infoview.png)
-
-</details>
-
 ## Install
 
 Install Zed, then install Lean with elan. Check that `zed --version` and `lean --version` work in your terminal. To use the interactive browser view, also install Node.js 24 or later. [Lean installation guide](https://lean-lang.org/install/) · [Zed CLI setup](https://zed.dev/docs/reference/cli)
@@ -67,13 +48,13 @@ tar.exe -xzf $archive -C $installed
 
 ## Quick start
 
-Open a Lean project in Zed, or create and open a one-line sample from the terminal.
+Open the folder containing your `lakefile.toml` or `lakefile.lean` in Zed. To try the extension on its own, create a standalone file with an evaluation and a proof.
 
 **macOS / Linux**
 
 ```sh
 demo=$(mktemp -d)
-printf '%s\n' '#eval 6 * 7' > "$demo/Hello.lean"
+printf '%s\n' '#eval 6 * 7' '' 'example (n : Nat) : n + 0 = n := by' '  simp?' > "$demo/Hello.lean"
 zed "$demo" "$demo/Hello.lean"
 ```
 
@@ -83,19 +64,41 @@ zed "$demo" "$demo/Hello.lean"
 $demo = Join-Path ([IO.Path]::GetTempPath()) ([guid]::NewGuid().ToString())
 New-Item -ItemType Directory -Path $demo | Out-Null
 $sample = Join-Path $demo 'Hello.lean'
-Set-Content -Encoding ascii -Path $sample -Value '#eval 6 * 7'
+Set-Content -Encoding ascii -Path $sample -Value @('#eval 6 * 7', '', 'example (n : Nat) : n + 0 = n := by', '  simp?')
 zed $demo $sample
 ```
 
-If Zed opens the sample in Restricted Mode, trust the generated sample folder to start Lean. The extension downloads the runtime for your OS and CPU on first use.
+If Zed shows Restricted Mode, trust the sample folder to start Lean. On first use, wait for Zed to download the runtime and start the Lean language server.
 
-### Try the side-by-side preview
+## Try the side-by-side preview
 
-1. Focus `Hello.lean`. In Zed's command palette, run **lsp command selector: toggle**, then choose **Lean 4: Open InfoView**. Zed opens `.lake/InfoView.md`.
-2. With `InfoView.md` focused, open the command palette again and run **markdown: open preview to the side**.
-3. Select `Hello.lean` in the left pane and look for `42` in the right pane. Change `#eval 6 * 7` to `#eval 6 * 8` and watch the result change to `48` before saving.
+1. Focus `Hello.lean`. Open the command palette with `Cmd+Shift+P` (macOS) or `Ctrl+Shift+P` (Linux and Windows). Run **lsp command selector: toggle**, then choose **Lean 4: Open InfoView**. This opens `.lake/InfoView.md`.
+2. With `InfoView.md` focused, run **markdown: open preview to the side**. The default shortcut is `Cmd+K`, then `V` on macOS, or `Ctrl+K`, then `V` on Linux and Windows.
+3. Return to `Hello.lean` on the left. Put the cursor on `#eval` to see `42` on the right. Change `7` to `8` and watch the result update to `48` before saving.
+4. Move to the start of `simp?` to see the goal `⊢ n + 0 = n`. Open **editor: toggle code actions** (`Cmd+.` on macOS or `Ctrl+.` on Linux and Windows), then choose **Try this** to replace `simp?` with Lean's suggested proof.
 
-If v0.1.0 has already opened the `InfoView.md` tab, start at step 2. To see the proof goal shown in the screenshot, open the repository sample. [Scratch.lean](Scratch.lean)
+For subexpression inspection, tactic comparison, or Loogle, return to the Lean file and choose **Lean 4: Open Interactive InfoView** or **Lean 4: Search Loogle** from the LSP command selector. These commands open your browser and require Node.js 24 or later. [Browser InfoView guide](docs/interactive-infoview.md)
+
+If the LSP command selector is missing, focus a `.lean` file and check that the folder is trusted and that the extension is using `lean4mz-lsp`. For projects with dependencies, open the folder with the Lake file. [Language server selection](#use-alongside-the-gallery-extension) · [Open a Lake project](docs/editing.md#open-standalone-and-lake-projects)
+
+## Features
+
+| Feature | What you can do | Guide |
+| --- | --- | --- |
+| Lean editing | Use syntax highlighting, indentation, bracket matching, snippets, and language-server completions. | [Editing Lean 4](docs/editing.md#write-a-declaration) |
+| Unicode input | Expand abbreviations like `\to`, complete partial input, and look up symbols on hover or in a reference table. | [Unicode abbreviations](docs/editing.md#enter-and-look-up-unicode-characters) |
+| Diagnostics and navigation | See proof status, warnings, errors, and tactic goals in the editor. Jump from a name to its definition. | [Diagnostics and navigation](docs/editing.md#read-diagnostics-and-navigate) |
+| Restart a file | Recheck the active Lean buffer and rebuild its changed Lake dependencies. | [Restart the current file](docs/editing.md#restart-the-current-file) |
+| InfoView beside your code | Follow proof goals, hypotheses, expected types, and `#eval` results as you edit. Pause the view or change what it shows. | [Markdown InfoView](docs/infoview.md) |
+| Interactive InfoView | Compare goals before and after a tactic, visit unfinished proofs, search traces, inspect subexpression types, and interact with ProofWidgets. | [Browser InfoView](docs/interactive-infoview.md) |
+| Lemma search | Search Lean and Mathlib by name or by an expression from a proof goal. | [Search Loogle](docs/interactive-infoview.md#search-for-lemmas-with-loogle) |
+
+<details>
+<summary>Browser InfoView screenshot</summary>
+
+![The browser InfoView shows a Nat type popup for n and an expanded trace with a child message](docs/images/interactive-infoview.png)
+
+</details>
 
 ## Use alongside the Gallery extension
 

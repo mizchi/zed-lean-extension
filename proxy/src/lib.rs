@@ -39,6 +39,7 @@ mod goals;
 mod hover;
 pub mod infoview;
 pub mod lsp;
+mod mathlib;
 mod navigation;
 mod progress;
 mod render;

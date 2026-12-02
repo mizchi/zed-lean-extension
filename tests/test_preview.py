@@ -34,16 +34,29 @@ class PreviewTest(unittest.TestCase):
     def test_lake_builds_dependencies_on_open(self):
         self.check_preview(use_lake=True, automatically_build=True)
 
-    def check_preview(self, use_lake, automatically_build=None):
+    def test_lake_missing_mathlib_cache(self):
+        self.check_preview(use_lake=True, automatically_build=False, use_mathlib=True)
+
+    def check_preview(self, use_lake, automatically_build=None, use_mathlib=False):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder).resolve()
             (root / "lean-toolchain").write_bytes((ROOT / "lean-toolchain").read_bytes())
             source = root / "Draft.lean"
             source.write_text("-- saved version\n")
             preview = root / ".lake/InfoView.md"
+            imported = "Mathlib" if use_mathlib else "Fixture"
+            dependency = root
             if use_lake:
-                (root / "lakefile.toml").write_text('name = "preview"\n[[lean_lib]]\nname = "Fixture"\n')
-                (root / "Fixture.lean").write_text("def six := 6\n")
+                if use_mathlib:
+                    dependency = root / "vendor"
+                    dependency.mkdir()
+                    (dependency / "lakefile.toml").write_text('name = "mathlib"\n[[lean_lib]]\nname = "Mathlib"\n')
+                    (root / "lakefile.toml").write_text('name = "preview"\n[[require]]\nname = "mathlib"\npath = "vendor"\n')
+                    subprocess.run(["lake", "update"], cwd=root, check=True, capture_output=True)
+                else:
+                    (root / "lakefile.toml").write_text('name = "preview"\n[[lean_lib]]\nname = "Fixture"\n')
+                (dependency / f"{imported}.lean").write_text("def six := 6\n")
+            artifact = dependency / f".lake/build/lib/lean/{imported}.olean"
             command = ["lake", "serve", "--"] if use_lake else ["lean", "--server"]
             with subprocess.Popen(
                 [PROXY, "--goals-file", preview, "--no-auto-open", "--", *command],
@@ -92,7 +105,7 @@ example : ∀ (_ : Nat), True := by
   trivial
 """
                 if use_lake:
-                    body = "import Fixture\n" + body.replace("6 * 7", "six * 7")
+                    body = f"import {imported}\n" + body.replace("6 * 7", "six * 7")
                 offset = int(use_lake)
                 eval_expr = "six * 7" if use_lake else "6 * 7"
 
@@ -145,10 +158,18 @@ example : ∀ (_ : Nat), True := by
                         **doc, "languageId": "lean4", "version": 1, "text": body,
                     }})
                     if automatically_build is False:
-                        wait_for(lambda m: m.get("method") == "textDocument/publishDiagnostics"
-                                 and any("Imports are out of date" in d["message"]
-                                         for d in m["params"]["diagnostics"]))
-                        self.assertFalse((root / ".lake/build/lib/lean/Fixture.olean").exists())
+                        failure = wait_for(lambda m: m.get("method") == "textDocument/publishDiagnostics"
+                                           and any("Imports are out of date" in d["message"]
+                                                   for d in m["params"]["diagnostics"]))
+                        diagnostic = next(d["message"] for d in failure["params"]["diagnostics"]
+                                          if "Imports are out of date" in d["message"])
+                        if use_mathlib:
+                            self.assertIn("lake exe cache get", diagnostic)
+                            self.assertIn(str(root), diagnostic)
+                            self.assertIn("Lean 4: Restart File", diagnostic)
+                        else:
+                            self.assertNotIn("lake exe cache get", diagnostic)
+                        self.assertFalse(artifact.exists())
                         send(id="build-dependencies", method="workspace/executeCommand", params={
                             "command": "lean4mz.restartFile", "arguments": [doc["uri"]],
                         })
@@ -157,7 +178,7 @@ example : ∀ (_ : Nat), True := by
                     wait_for(lambda m: m.get("id") == 2)
                     wait_for(lambda _: rendered("⊢ p → p", "\n42\n```"))
                     if use_lake:
-                        self.assertTrue((root / ".lake/build/lib/lean/Fixture.olean").exists())
+                        self.assertTrue(artifact.exists())
                     self.assertFalse(opened, "Opening a Lean file should leave InfoView closed")
                     open_infoview = "Lean 4: Open InfoView"
                     self.assertIn(open_infoview, commands)
@@ -203,11 +224,11 @@ example : ∀ (_ : Nat), True := by
                         # The editor's buffer is newer than the file on disk.
                         send(method="textDocument/didChange", params={
                             "textDocument": {**doc, "version": 3},
-                            "contentChanges": [{"text": "import Fixture\n#eval six * 7\n"}],
+                            "contentChanges": [{"text": f"import {imported}\n#eval six * 7\n"}],
                         })
                         cursor(1, 0, "restart-target")
                         wait_for(lambda _: rendered("\n42\n```"))
-                        (root / "Fixture.lean").write_text("def six := 8\n")
+                        (dependency / f"{imported}.lean").write_text("def six := 8\n")
                         send(id="restart-action", method="textDocument/codeAction", params={
                             "textDocument": doc,
                             "range": {"start": {"line": 1, "character": 0},

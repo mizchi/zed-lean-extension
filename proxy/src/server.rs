@@ -202,8 +202,12 @@ fn decorated(shared: &Shared, mut msg: Value) -> Value {
     // Names are looked up only in the text the diagnostics are for.
     // The immutable snapshot lets decoration run without the shared state lock.
     let doc = uri
-        .and_then(|uri| shared.state().documents.get(&uri).cloned())
+        .as_deref()
+        .and_then(|uri| shared.state().documents.get(uri).cloned())
         .filter(|doc| version.is_none_or(|v| v == doc.version));
+    if let Some((uri, doc)) = uri.as_deref().zip(doc.as_deref()) {
+        crate::mathlib::add_cache_hint(&mut msg["params"], uri, doc);
+    }
     status::decorate(&mut msg["params"], doc.as_deref());
     msg
 }
