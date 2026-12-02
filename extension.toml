@@ -1,7 +1,7 @@
 id = "lean4mz"
 name = "Lean 4 InfoView"
 description = "Lean 4 editing with a live proof and evaluation preview."
-version = "0.3.0"
+version = "0.3.1"
 schema_version = 1
 authors = ["mizchi"]
 repository = "https://github.com/mizchi/zed-lean-extension"
