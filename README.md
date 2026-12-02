@@ -15,6 +15,7 @@ Its InfoView shows proof goals, local hypotheses, expected types, and `#eval` re
 | Lean editing | Use syntax highlighting, indentation, bracket matching, snippets, and language-server completions. | [Editing Lean 4](docs/editing.md#write-a-declaration) |
 | Unicode input | Expand abbreviations like `\to`, complete partial input, and look up symbols on hover or in a reference table. | [Unicode abbreviations](docs/editing.md#enter-and-look-up-unicode-characters) |
 | Diagnostics and navigation | See proof status, warnings, errors, and tactic goals in the editor. Jump from a name to its definition. | [Diagnostics and navigation](docs/editing.md#read-diagnostics-and-navigate) |
+| Restart a file | Recheck the active Lean buffer and rebuild its changed Lake dependencies. | [Restart the current file](docs/editing.md#restart-the-current-file) |
 | InfoView beside your code | Follow proof goals, hypotheses, expected types, and `#eval` results as you edit. Pause the view or change what it shows. | [Markdown InfoView](docs/infoview.md) |
 | Interactive InfoView | Hover to inspect subexpression types, pin proof positions, expand traces, and interact with ProofWidgets in the browser. | [Browser InfoView](docs/interactive-infoview.md) |
 

@@ -15,6 +15,7 @@ InfoView では、カーソル位置の証明ゴール・仮定・期待され�
 | Lean の編集 | 構文ハイライト、インデント、括弧の対応、スニペット、言語サーバーの補完を使う。 | [Zed で Lean 4 を書く](docs/editing.ja.md#宣言を書く) |
 | Unicode 入力 | `\to` などの略記を展開し、途中まで入力した略記を補完する。ホバーや一覧で記号を調べる。 | [Unicode 略記](docs/editing.ja.md#unicode-を入力検索する) |
 | 診断と定義への移動 | エディターで証明の状態、警告、エラー、タクティクのゴールを確認し、名前の定義に移動する。 | [診断と定義への移動](docs/editing.ja.md#診断を読む定義に移動する) |
+| ファイルの再検査 | 今開いている Lean ファイルを再検査し、そのファイルが使う変更済みの Lake 依存を再ビルドする。 | [ファイルを再検査する](docs/editing.ja.md#開いているファイルを再検査する) |
 | コードの隣の InfoView | ゴール、仮定、期待型、`#eval` の結果を確認する。更新の一時停止や表示項目の切り替えもできる。 | [Markdown 版 InfoView](docs/infoview.ja.md) |
 | 対話型 InfoView | ブラウザで部分式の型を調べ、証明位置をピン留めし、トレースや ProofWidgets を操作する。 | [ブラウザ版 InfoView](docs/interactive-infoview.ja.md) |
 

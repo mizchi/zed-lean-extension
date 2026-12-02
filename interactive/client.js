@@ -62,8 +62,14 @@ api.saveConfig = async (config) => {
   localStorage.setItem('config', JSON.stringify(config))
   await ui.changedInfoviewConfig(config)
 }
-api.restartFile = async () => {
-  throw new Error('Restart the Lean language server in Zed.')
+api.restartFile = async (uri) => {
+  try {
+    await call('restartFile', [uri])
+    status.hidden = socket.readyState === WebSocket.OPEN
+  } catch (error) {
+    status.textContent = error.message
+    status.hidden = false
+  }
 }
 
 const ui = renderInfoview(api, document.getElementById('view'))

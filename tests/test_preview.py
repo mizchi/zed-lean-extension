@@ -184,6 +184,33 @@ example : ∀ (_ : Nat), True := by
                     wait_for(lambda _: rendered("⊢ p → p", "\n123\n```", "missingName", "Unknown identifier"))
                     self.assertNotIn("**InfoView paused**", preview.read_text())
                     self.assertEqual(source.read_text(), "-- saved version\n")
+                    if use_lake:
+                        # Restart the active file after modifying an imported module.
+                        # The editor's buffer is newer than the file on disk.
+                        send(method="textDocument/didChange", params={
+                            "textDocument": {**doc, "version": 3},
+                            "contentChanges": [{"text": "import Fixture\n#eval six * 7\n"}],
+                        })
+                        cursor(1, 0, "restart-target")
+                        wait_for(lambda _: rendered("\n42\n```"))
+                        (root / "Fixture.lean").write_text("def six := 8\n")
+                        send(id="restart-action", method="textDocument/codeAction", params={
+                            "textDocument": doc,
+                            "range": {"start": {"line": 1, "character": 0},
+                                      "end": {"line": 1, "character": 0}},
+                            "context": {"diagnostics": []},
+                        })
+                        actions = wait_for(lambda m: m.get("id") == "restart-action")
+                        restart = next((action for action in actions.get("result") or []
+                                        if action.get("title") == "Lean 4: Restart File"), None)
+                        self.assertIsNotNone(restart, actions)
+                        self.assertEqual(restart["arguments"], [doc["uri"]])
+                        send(id="restart", method="workspace/executeCommand", params={
+                            "command": restart["command"], "arguments": restart["arguments"],
+                        })
+                        self.assertIn("result", wait_for(lambda m: m.get("id") == "restart"))
+                        wait_for(lambda _: rendered("\n56\n```"))
+                        self.assertEqual(source.read_text(), "-- saved version\n")
                     send(id=4, method="shutdown", params=None)
                     wait_for(lambda m: m.get("id") == 4 and "result" in m)
                 finally:

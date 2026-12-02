@@ -1,7 +1,7 @@
 //! What the proxy threads share: the two output streams, the router for the
 //! proxy's own requests, and the channels to the goals worker and hover timer.
 
-use crate::document::Documents;
+use crate::document::{Document, Documents};
 use crate::framing;
 use crate::hover::Hover;
 use crate::lsp::{self, Cursor, Diagnostic, RequestId, ResponseResult};
@@ -64,6 +64,9 @@ pub enum Event {
     Changed {
         uri: String,
     },
+    Restarted {
+        uri: String,
+    },
     Diagnostics {
         uri: String,
         version: Option<i64>,
@@ -115,6 +118,8 @@ pub enum Event {
 pub struct State {
     /// Client initialization request whose reply needs proxy capabilities.
     pub initialize_request: Option<Initialization>,
+    /// Append a file-scoped restart action to these code action responses.
+    pub restart_actions: HashMap<RequestId, String>,
     /// Our requests to the server, by id.
     pub pending: HashMap<RequestId, Pending>,
     /// Our requests to the client, whose responses stay inside the proxy.
@@ -227,6 +232,32 @@ impl Shared {
 
     pub fn send_server(&self, msg: &Value) {
         self.write_server(&encode(msg));
+    }
+
+    pub fn restart_file(&self, uri: &str, document: &Document) -> std::io::Result<()> {
+        let mut server = self.to_server.lock().unwrap_or_else(|e| e.into_inner());
+        framing::write_message(
+            &mut *server,
+            &lsp::notification(
+                "textDocument/didClose",
+                json!({"textDocument": {"uri": uri}}),
+            ),
+        )?;
+        framing::write_message(
+            &mut *server,
+            &lsp::notification(
+                "textDocument/didOpen",
+                json!({
+                    "textDocument": {
+                        "uri": uri,
+                        "languageId": document.language_id,
+                        "version": document.version,
+                        "text": document.text,
+                    },
+                    "dependencyBuildMode": "once",
+                }),
+            ),
+        )
     }
 
     pub fn event(&self, event: Event) {

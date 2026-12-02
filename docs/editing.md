@@ -33,6 +33,10 @@ Enable inline diagnostics in Zed to read Lean's feedback beside the source. A co
 
 Use Zed's **Go to Definition** on a symbol in the source. For definitions referenced in a rendered goal, use the **Definitions** links under the goal. [InfoView navigation](infoview.md#follow-source-and-definition-links)
 
+## Restart the current file
+
+With a `.lean` file focused, open Zed's command palette and run **editor: toggle code actions**. Select **Lean 4: Restart File**. Lean checks the current buffer again, including unsaved edits. In a Lake project this also asks Lake to rebuild changed dependencies of that file. Other open files and the language server stay running.
+
 ## Open standalone and Lake projects
 
-A standalone file uses `lean --server`. For a project with a `lakefile.toml` or `lakefile.lean`, open the folder containing the Lake file so the extension can use `lake serve --`. If a dependency is missing or stale, run `lake build` and restart the language server from Zed. If both Lean extensions are installed, select `lean4mz-lsp` in the project's settings. [Choose the language server](../README.md#use-alongside-the-gallery-extension)
+A standalone file uses `lean --server`. For a project with a `lakefile.toml` or `lakefile.lean`, open the folder containing the Lake file so the extension can use `lake serve --`. Run `lake build` when you need to build the entire project. If both Lean extensions are installed, select `lean4mz-lsp` in the project's settings. [Choose the language server](../README.md#use-alongside-the-gallery-extension)

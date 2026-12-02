@@ -8,6 +8,8 @@ Use the browser InfoView to inspect subexpressions, expand traces, pin proof pos
 
 Install Node.js 24 or later and make sure Zed can find `node`. Focus a `.lean` file, open **lsp command selector: toggle**, and select **Lean 4: Open Interactive InfoView**. Zed opens your default browser. Use the browser's pin control to keep the current proof position visible as you move to another line in Zed.
 
+If the browser shows a **Restart File** button after a Lean worker stops, click it to check that buffer again. This also picks up imports you create or fix in a Lake project. [Restart a file from Zed](editing.md#restart-the-current-file)
+
 The server listens on loopback on the machine running Lean. Open this view in Lean projects you trust, since the browser runs JavaScript supplied by project widgets. If you restart Lean's language server, run **Lean 4: Open Interactive InfoView** again to open the new session. [Lean InfoView frontend](https://github.com/leanprover/vscode-lean4/tree/v0.0.244/lean4-infoview)
 
 ## Try the sample project

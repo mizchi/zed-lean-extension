@@ -33,6 +33,10 @@ Zed のインライン診断を有効にすると、ソースの横で結果を�
 
 ソース中の名前には Zed の **Go to Definition** を使えます。ゴールに現れる名前から移動するには、InfoView のゴール下にある **Definitions** を使います。[InfoView のリンク](infoview.ja.md#ソースと定義に移動する)
 
+## 開いているファイルを再検査する
+
+`.lean` ファイルにフォーカスし、Zed のコマンドパレットで **editor: toggle code actions** を実行して **Lean 4: Restart File** を選びます。保存前の編集を含めて、開いているファイルを Lean が再検査します。Lake プロジェクトでは、そのファイルが使う依存のうち変更されたものも再ビルドします。他のファイルと言語サーバーはそのまま動作します。
+
 ## 単独ファイルと Lake プロジェクトを開く
 
-単独ファイルでは `lean --server` が起動します。`lakefile.toml` または `lakefile.lean` がある場合は、そのファイルがあるフォルダーを Zed で開くと `lake serve --` が使われます。依存ライブラリをビルドする必要があるときは `lake build` を実行し、Zed で言語サーバーを再起動します。Lean 拡張を両方入れている場合は、プロジェクト設定で `lean4mz-lsp` を選びます。[言語サーバーの切り替え](../README.ja.md#本家の-lean-4-拡張と使い分ける)
+単独ファイルでは `lean --server` が起動します。`lakefile.toml` または `lakefile.lean` がある場合は、そのファイルがあるフォルダーを Zed で開くと `lake serve --` が使われます。プロジェクト全体をビルドするときは `lake build` を実行します。Lean 拡張を両方入れている場合は、プロジェクト設定で `lean4mz-lsp` を選びます。[言語サーバーの切り替え](../README.ja.md#本家の-lean-4-拡張と使い分ける)

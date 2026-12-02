@@ -18,23 +18,28 @@ pub fn forward(shared: &Shared, input: impl Read) -> io::Result<()> {
     let mut reader = BufReader::new(input);
     while let Some(msg) = framing::read_message(&mut reader)? {
         if let Some(id) = msg.response_id() {
-            let (initialize, pending) = {
+            let (initialize, restart_action, pending) = {
                 let mut state = shared.state();
                 let initialize = state.initialize_request.take_if(|request| request.id == id);
-                (initialize, state.pending.remove(&id))
+                let restart_action = state.restart_actions.remove(&id);
+                (initialize, restart_action, state.pending.remove(&id))
             };
             if let Some(initialize) = initialize {
                 let mut response = msg.value();
                 if initialize.completions {
                     completion::announce(&mut response);
                 }
-                if initialize.show_document || shared.config.infoview {
-                    commands::announce(
-                        &mut response,
-                        shared.config.infoview,
-                        initialize.show_document,
-                    );
-                }
+                commands::announce(
+                    &mut response,
+                    shared.config.infoview,
+                    initialize.show_document,
+                );
+                shared.send_client(&response);
+                continue;
+            }
+            if let Some(uri) = restart_action {
+                let mut response = msg.value();
+                commands::append_restart_action(&mut response, &uri);
                 shared.send_client(&response);
                 continue;
             }

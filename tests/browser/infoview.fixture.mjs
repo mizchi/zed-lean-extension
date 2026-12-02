@@ -36,7 +36,7 @@ export const test = base.extend({
     const library = path.join(root, 'tests/browser/.lake/packages/proofwidgets')
     await writeFile(
       path.join(cwd, 'lakefile.toml'),
-      `name = "Preview"\n[[require]]\nname = "proofwidgets"\npath = ${JSON.stringify(library)}\n`,
+      `name = "Preview"\n[[lean_lib]]\nname = "RestartFixture"\n[[require]]\nname = "proofwidgets"\npath = ${JSON.stringify(library)}\n`,
     )
     execFileSync('lake', ['update'], { cwd, stdio: 'pipe' })
     const child = spawn(
@@ -100,7 +100,7 @@ export const test = base.extend({
       await conn.sendNotification('textDocument/didOpen', {
         textDocument: { uri, languageId: 'lean4', version, text: body },
       })
-      await use({ openAt, replaceInBuffer, methods, source })
+      await use({ openAt, replaceInBuffer, methods, source, cwd })
       await conn.sendRequest('shutdown')
       await conn.sendNotification('exit')
     } finally {

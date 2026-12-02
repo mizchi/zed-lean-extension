@@ -23,8 +23,11 @@ pub enum DisplayToggle {
 pub enum Command {
     ShowAbbreviations,
     OpenInfoView,
+    RestartFile,
     Toggle(DisplayToggle),
 }
+
+pub const RESTART_FILE: &str = "lean4mz.restartFile";
 
 const COMMANDS: &[(&str, Command)] = &[
     (
@@ -60,6 +63,7 @@ const COMMANDS: &[(&str, Command)] = &[
         "Lean 4: Toggle Let Values",
         Command::Toggle(DisplayToggle::LetValues),
     ),
+    (RESTART_FILE, Command::RestartFile),
 ];
 
 pub fn parse(name: &str) -> Option<Command> {
@@ -90,6 +94,7 @@ pub fn announce(response: &mut Value, infoview: bool, show_document: bool) {
                 Command::ShowAbbreviations => show_document,
                 Command::OpenInfoView => show_document && infoview,
                 Command::Toggle(_) => infoview,
+                Command::RestartFile => true,
             };
             if supported && !commands.iter().any(|existing| existing == name) {
                 commands.push(json!(name));
@@ -98,12 +103,29 @@ pub fn announce(response: &mut Value, infoview: bool, show_document: bool) {
     }
 }
 
-pub fn execute(shared: &Shared, id: &Value, command: Command, show_document: bool) {
-    if !matches!(command, Command::ShowAbbreviations) && !shared.config.infoview {
-        fail(shared, id, "InfoView is disabled; enable infoview.enabled");
+pub fn append_restart_action(response: &mut Value, uri: &str) {
+    let Some(result) = response.get_mut("result") else {
         return;
+    };
+    if result.is_null() {
+        *result = json!([]);
     }
+    if let Some(actions) = result.as_array_mut() {
+        actions.push(json!({
+            "title": "Lean 4: Restart File",
+            "command": RESTART_FILE,
+            "arguments": [uri],
+        }));
+    }
+}
+
+pub fn execute(shared: &Shared, id: &Value, command: Command, params: &Value, show_document: bool) {
     let path = match command {
+        Command::RestartFile => return restart_file(shared, id, params),
+        Command::OpenInfoView | Command::Toggle(_) if !shared.config.infoview => {
+            fail(shared, id, "InfoView is disabled; enable infoview.enabled");
+            return;
+        }
         Command::Toggle(toggle) => {
             shared.event(Event::ToggleDisplay(toggle, RequestId::of(id)));
             return;
@@ -145,6 +167,31 @@ pub fn execute(shared: &Shared, id: &Value, command: Command, show_document: boo
             path,
         },
     );
+}
+
+fn restart_file(shared: &Shared, id: &Value, params: &Value) {
+    let Some(uri) = params.pointer("/arguments/0").and_then(Value::as_str) else {
+        fail(
+            shared,
+            id,
+            "Choose Lean 4: Restart File from the file's code actions.",
+        );
+        return;
+    };
+    let mut state = shared.state();
+    let Some(document) = state.documents.get(uri).cloned() else {
+        drop(state);
+        fail(shared, id, "Cannot restart a closed Lean file.");
+        return;
+    };
+    state.document_changed(uri);
+    drop(state);
+    if let Err(error) = shared.restart_file(uri, &document) {
+        fail(shared, id, &format!("Cannot restart Lean file: {error}"));
+        return;
+    }
+    shared.event(Event::Restarted { uri: uri.into() });
+    shared.send_client(&json!({"jsonrpc": "2.0", "id": id, "result": null}));
 }
 
 pub fn opened(shared: &Shared, id: RequestId, path: &Path, response: &Value) {
