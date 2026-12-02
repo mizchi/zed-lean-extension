@@ -47,7 +47,10 @@ const view = new InteractiveView({
   notify: (method, params) => lean.write({ jsonrpc: '2.0', method, params }),
   editor: (method, params) => request(editor, method, params),
 })
-const command = 'Lean 4: Open Interactive InfoView'
+const commands = new Map([
+  ['Lean 4: Open Interactive InfoView', () => view.open()],
+  ['Lean 4: Search Loogle', () => view.loogleUrl()],
+])
 let initId
 let available = false
 let suggestionReviewAvailable = false
@@ -82,16 +85,11 @@ input.listen((message) => {
       return
     }
   }
-  if (method === 'workspace/executeCommand' && params.command === command) {
+  const browserCommand = method === 'workspace/executeCommand' && commands.get(params?.command)
+  if (browserCommand) {
     const open = async () => {
-      if (!available) throw new Error('The interactive InfoView is unavailable for this client.')
-      const uri = await view.open()
-      const answer = await request(editor, 'window/showDocument', {
-        uri,
-        external: true,
-        takeFocus: true,
-      })
-      if (!answer?.success) throw new Error('Zed could not open the browser.')
+      if (!available) throw new Error('Opening a browser view is unavailable for this client.')
+      await view.openBrowser(await browserCommand())
     }
     open().then(
       () => editor.write({ jsonrpc: '2.0', id, result: null }),
@@ -111,7 +109,8 @@ new rpc.StreamMessageReader(child.stdout).listen((message) => {
     if (message.result && available) {
       view.init = message.result
       const provider = (message.result.capabilities.executeCommandProvider ??= { commands: [] })
-      if (!provider.commands.includes(command)) provider.commands.push(command)
+      for (const command of commands.keys())
+        if (!provider.commands.includes(command)) provider.commands.push(command)
     }
   }
   if (message.method) view.fromLean(message.method, message.params)

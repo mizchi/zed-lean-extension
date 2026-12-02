@@ -2,6 +2,8 @@ import { renderInfoview } from '@leanprover/infoview'
 
 const status = document.getElementById('status')
 const goalComment = document.getElementById('insert-goal-comment')
+const loogle = document.getElementById('search-loogle')
+const view = document.getElementById('view')
 const key = location.hash.slice(1)
 const socket = new WebSocket('ws://' + location.host + '/session/' + key)
 const pending = new Map()
@@ -73,15 +75,18 @@ api.restartFile = async (uri) => {
   }
 }
 
-const ui = renderInfoview(api, document.getElementById('view'))
+const ui = renderInfoview(api, view)
 let activeUri
 let insertingGoal = false
-function updateGoalComment() {
-  goalComment.disabled = insertingGoal || !activeUri || socket.readyState !== WebSocket.OPEN
+let openingLoogle = false
+function updateToolbar() {
+  const disconnected = socket.readyState !== WebSocket.OPEN
+  goalComment.disabled = insertingGoal || !activeUri || disconnected
+  loogle.disabled = openingLoogle || disconnected
 }
 goalComment.addEventListener('click', async () => {
   insertingGoal = true
-  updateGoalComment()
+  updateToolbar()
   status.hidden = true
   try {
     await call('insertGoalComment', [])
@@ -91,15 +96,42 @@ goalComment.addEventListener('click', async () => {
     status.textContent = error.message
   } finally {
     insertingGoal = false
-    updateGoalComment()
+    updateToolbar()
   }
   status.hidden = false
+})
+
+function selectedLeanText() {
+  const selection = window.getSelection()
+  return selection?.rangeCount && view.contains(selection.getRangeAt(0).commonAncestorContainer)
+    ? selection.toString()
+    : ''
+}
+let pointerSelection = ''
+loogle.addEventListener('pointerdown', () => {
+  pointerSelection = selectedLeanText()
+})
+loogle.addEventListener('click', async (event) => {
+  const selection = selectedLeanText() || (event.detail ? pointerSelection : '')
+  openingLoogle = true
+  updateToolbar()
+  status.hidden = true
+  try {
+    await call('openLoogle', [selection])
+  } catch (error) {
+    if (socket.readyState !== WebSocket.OPEN) return
+    status.textContent = error.message
+    status.hidden = false
+  } finally {
+    openingLoogle = false
+    updateToolbar()
+  }
 })
 
 let initialized = false
 function cursor(loc) {
   activeUri = loc?.uri
-  updateGoalComment()
+  updateToolbar()
   if (!initialized && loc) {
     initialized = true
     return ui.initialize(loc)
@@ -135,7 +167,7 @@ socket.onmessage = async ({ data }) => {
   }
 }
 socket.onclose = () => {
-  updateGoalComment()
+  updateToolbar()
   status.hidden = false
   status.textContent = 'Disconnected. Open the interactive InfoView again from Zed.'
   for (const waiter of pending.values()) {

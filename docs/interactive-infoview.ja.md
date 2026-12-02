@@ -12,6 +12,14 @@ Lean のファイル処理が止まってブラウザに **Restart File** が出
 
 接続先は Lean を実行しているマシンのループバックです。プロジェクトのウィジェットが供給する JavaScript をブラウザで実行するため、信頼できる Lean プロジェクトで開きます。Lean の言語サーバーを再起動した場合は、Zed から **Lean 4: Open Interactive InfoView** をもう一度実行します。[Lean InfoView のフロントエンド](https://github.com/leanprover/vscode-lean4/tree/v0.0.244/lean4-infoview)
 
+## Loogle で補題を探す
+
+`.lean` ファイルにフォーカスし、**lsp command selector: toggle → Lean 4: Search Loogle** を選びます。タクティク上では最初のゴールの結論が検索欄に入り、`n` などのローカル変数は `?n` のようなパターン変数になります。
+
+ブラウザ版 InfoView で式を選択して **Search Loogle** を押すと、その式から検索できます。選択がなければ現在のゴールが入ります。`Nat.add_zero` や `⊢ ?n + 0 = ?n` を手入力しても検索できます。
+
+検索欄を確認して **Search** を押すと、入力したクエリを公開 Loogle サービスへ送ります。検索結果には型とモジュールが表示され、名前をクリックするとオンラインドキュメントの定義を開きます。**Copy name** で名前をコピーできます。検索先は公開されている Lean と Mathlib の索引で、手元のプロジェクトとバージョンが異なる場合があります。 [Loogle の検索構文](https://loogle.lean-lang.org/)
+
 ## サンプルプロジェクトを試す
 
 このリポジトリのチェックアウトでサンプルの ProofWidgets4 依存をビルドし、Lake プロジェクトを Zed で開きます。

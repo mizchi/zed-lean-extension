@@ -12,6 +12,14 @@ If the browser shows a **Restart File** button after a Lean worker stops, click 
 
 The server listens on loopback on the machine running Lean. Open this view in Lean projects you trust, since the browser runs JavaScript supplied by project widgets. If you restart Lean's language server, run **Lean 4: Open Interactive InfoView** again to open the new session. [Lean InfoView frontend](https://github.com/leanprover/vscode-lean4/tree/v0.0.244/lean4-infoview)
 
+## Search for lemmas with Loogle
+
+Focus a `.lean` file and choose **Lean 4: Search Loogle** from **lsp command selector: toggle**. At a tactic, the search field starts with the first goal's conclusion. Local names such as `n` become pattern variables such as `?n`.
+
+In the browser InfoView, select an expression and choose **Search Loogle** to start with that text. With no selection, the button uses the current goal. The query can also be entered by hand, for example `Nat.add_zero` or `⊢ ?n + 0 = ?n`.
+
+Review the query and choose **Search** to send it to the public Loogle service. Each result shows its signature and module, links to the declaration in the online docs, and has a button to copy its name. The public index covers Lean and Mathlib and may use a different revision from your project. [Loogle query syntax](https://loogle.lean-lang.org/)
+
 ## Try the sample project
 
 From a checkout of this repository, build the sample's ProofWidgets4 dependency and open the Lake project in Zed.

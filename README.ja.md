@@ -18,6 +18,7 @@ InfoView では、カーソル位置の証明ゴール・仮定・期待され�
 | ファイルの再検査 | 今開いている Lean ファイルを再検査し、そのファイルが使う変更済みの Lake 依存を再ビルドする。 | [ファイルを再検査する](docs/editing.ja.md#開いているファイルを再検査する) |
 | コードの隣の InfoView | ゴール、仮定、期待型、`#eval` の結果を確認する。更新の一時停止や表示項目の切り替えもできる。 | [Markdown 版 InfoView](docs/infoview.ja.md) |
 | 対話型 InfoView | ブラウザで部分式の型を調べ、証明位置をピン留めし、トレースや ProofWidgets を操作する。 | [ブラウザ版 InfoView](docs/interactive-infoview.ja.md) |
+| 補題検索 | ゴールの式や補題名を手がかりに、Lean と Mathlib の補題を探す。 | [Loogle で補題を探す](docs/interactive-infoview.ja.md#loogle-で補題を探す) |
 
 <details>
 <summary>ブラウザ版 InfoView のスクリーンショット</summary>

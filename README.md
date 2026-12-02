@@ -18,6 +18,7 @@ Its InfoView shows proof goals, local hypotheses, expected types, and `#eval` re
 | Restart a file | Recheck the active Lean buffer and rebuild its changed Lake dependencies. | [Restart the current file](docs/editing.md#restart-the-current-file) |
 | InfoView beside your code | Follow proof goals, hypotheses, expected types, and `#eval` results as you edit. Pause the view or change what it shows. | [Markdown InfoView](docs/infoview.md) |
 | Interactive InfoView | Hover to inspect subexpression types, pin proof positions, expand traces, and interact with ProofWidgets in the browser. | [Browser InfoView](docs/interactive-infoview.md) |
+| Lemma search | Search Lean and Mathlib by name or by an expression from a proof goal. | [Search Loogle](docs/interactive-infoview.md#search-for-lemmas-with-loogle) |
 
 <details>
 <summary>Browser InfoView screenshot</summary>

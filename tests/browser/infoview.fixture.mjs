@@ -60,6 +60,7 @@ export const test = base.extend({
       new rpc.StreamMessageWriter(child.stdin),
     )
     let preview
+    let commands
     const edits = []
     conn.onRequest('workspace/applyEdit', ({ edit }) => {
       edits.push(edit)
@@ -73,7 +74,8 @@ export const test = base.extend({
     conn.listen()
     const closed = once(child, 'exit')
     let version = 1
-    async function openAt(marker) {
+    async function openAt(marker, command = openCommand) {
+      expect(commands).toContain(command)
       const lines = body.split('\n')
       const line = lines.findIndex((text) => text.includes(marker))
       expect(line, `Missing cursor marker: ${marker}`).toBeGreaterThanOrEqual(0)
@@ -81,7 +83,7 @@ export const test = base.extend({
         textDocument: { uri },
         position: { line, character: lines[line].indexOf(marker) },
       })
-      await conn.sendRequest('workspace/executeCommand', { command: openCommand })
+      await conn.sendRequest('workspace/executeCommand', { command })
       await page.goto(preview)
     }
 
@@ -103,12 +105,15 @@ export const test = base.extend({
           workspace: { applyEdit: true, workspaceEdit: { documentChanges: true } },
         },
       })
-      expect(init.capabilities.executeCommandProvider.commands).toContain(openCommand)
+      commands = init.capabilities.executeCommandProvider.commands
       await conn.sendNotification('initialized', {})
       await conn.sendNotification('textDocument/didOpen', {
         textDocument: { uri, languageId: 'lean4', version, text: body },
       })
-      await use({ openAt, replaceInBuffer, methods, source, cwd, edits })
+      await use({
+        openAt, replaceInBuffer, methods, source, cwd, edits,
+        browserUrl: () => preview,
+      })
       await conn.sendRequest('shutdown')
       await conn.sendNotification('exit')
     } finally {

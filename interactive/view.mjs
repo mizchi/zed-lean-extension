@@ -3,6 +3,7 @@ import { randomBytes } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { WebSocketServer, WebSocket } from 'ws'
 import { SuggestionReview } from './suggestion-review.mjs'
+import { loogleQuery, MAX_QUERY_LENGTH } from './loogle-query.mjs'
 
 const dist = new URL('./dist/', import.meta.resolve('@leanprover/infoview/package.json'))
 const assets = new Map([
@@ -10,6 +11,8 @@ const assets = new Map([
   ['/client.js', new URL('client.js', import.meta.url)],
   ['/review', new URL('review.html', import.meta.url)],
   ['/review.js', new URL('review.js', import.meta.url)],
+  ['/loogle', new URL('loogle.html', import.meta.url)],
+  ['/loogle.js', new URL('loogle.js', import.meta.url)],
   ...[
     'index.production.min.js',
     'react.production.min.js',
@@ -111,9 +114,40 @@ export class InteractiveView {
   suggestionReviewUrl() {
     return `http://${this.host}/review#key=${this.reviewToken}`
   }
+  async openBrowser(uri) {
+    const answer = await this.transport.editor('window/showDocument', {
+      uri,
+      external: true,
+      takeFocus: true,
+    })
+    if (!answer?.success) throw new Error('Zed could not open the browser.')
+  }
+  async currentGoals(signal) {
+    const cursor = this.cursor
+    const doc = this.documents.get(cursor?.uri)
+    if (!doc) return
+    const version = doc.version
+    const target = { textDocument: { uri: cursor.uri }, position: cursor.range.start }
+    const result = await this.transport.lean('$/lean/plainGoal', target, signal)
+    if (cursor !== this.cursor || doc !== this.documents.get(cursor.uri) || version !== doc.version)
+      throw new Error('The Lean cursor or buffer changed. Try again.')
+    return { target, goals: result?.goals ?? [] }
+  }
+  async loogleUrl(selection, signal) {
+    const url = new URL('/loogle', await this.open())
+    // Search still works when the cursor has no goal or elaboration is pending.
+    const timeout = AbortSignal.timeout(2500)
+    const goal = await this.currentGoals(signal ? AbortSignal.any([signal, timeout]) : timeout)
+      .catch(() => undefined)
+    signal?.throwIfAborted()
+    const query = loogleQuery(goal?.goals[0], selection)
+    if (query && query.length <= MAX_QUERY_LENGTH) url.hash = new URLSearchParams({ q: query })
+    return url.href
+  }
   async listen() {
     const server = (this.server = http.createServer(async (req, res) => {
-      const asset = assets.get(req.url.split('?', 1)[0])
+      const path = req.url.split('?', 1)[0]
+      const asset = assets.get(path)
       if (req.headers.host !== this.host || req.method !== 'GET' || !asset) {
         res.writeHead(404).end()
         return
@@ -126,7 +160,9 @@ export class InteractiveView {
             'Cache-Control': 'no-store',
             'Referrer-Policy': 'no-referrer',
             'X-Content-Type-Options': 'nosniff',
-            'Content-Security-Policy': `default-src 'none'; script-src 'self' blob: 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob:; connect-src 'self' ws://${this.host}; frame-ancestors 'none'; base-uri 'none'; form-action 'none'`,
+            'Content-Security-Policy': path === '/loogle'
+              ? "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src data:; connect-src https://loogle.lean-lang.org; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
+              : `default-src 'none'; script-src 'self' blob: 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob:; connect-src 'self' ws://${this.host}; frame-ancestors 'none'; base-uri 'none'; form-action 'none'`,
           })
           .end(body)
       } catch {
@@ -225,22 +261,17 @@ export class InteractiveView {
       if (!this.documents.has(uri)) throw new Error('Lean document is closed.')
     }
     switch (method) {
+      case 'openLoogle': {
+        const [selection] = args
+        const url = await this.loogleUrl(typeof selection === 'string' ? selection : '', signal)
+        return this.openBrowser(url)
+      }
       case 'insertGoalComment': {
-        const cursor = this.cursor
-        if (!cursor) throw new Error('Move the cursor into a Lean file first.')
-        requireOpen(cursor.uri)
-        const doc = this.documents.get(cursor.uri)
-        const version = doc.version
-        const target = { textDocument: { uri: cursor.uri }, position: cursor.range.start }
-        const result = await this.transport.lean('$/lean/plainGoal', target, signal)
-        if (
-          cursor !== this.cursor ||
-          doc !== this.documents.get(cursor.uri) ||
-          version !== doc.version
-        )
-          throw new Error('The Lean cursor or buffer changed. Try again.')
-        if (!result?.goals?.length) throw new Error('No proof goal at the Lean cursor.')
-        const comment = result.goals
+        const snapshot = await this.currentGoals(signal)
+        if (!snapshot) throw new Error('Move the cursor into a Lean file first.')
+        const { target, goals } = snapshot
+        if (!goals.length) throw new Error('No proof goal at the Lean cursor.')
+        const comment = goals
           .join('\n\n')
           .split('\n')
           .map((line) => (line ? '-- ' + line : '--'))
