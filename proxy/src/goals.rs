@@ -1,3 +1,5 @@
+// Modified for lean4mz from zed-lean4. See THIRD_PARTY_NOTICES.md.
+
 //! Cursor-following InfoView backend. RPC results keep their reference leases
 //! until the displayed snapshot is replaced; Markdown is one consumer of the data.
 

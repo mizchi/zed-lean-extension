@@ -1,3 +1,5 @@
+// Modified for lean4mz from zed-lean4. See THIRD_PARTY_NOTICES.md.
+
 //! The tactic state and expected type, using Lean's structured goal information.
 
 use super::Links;

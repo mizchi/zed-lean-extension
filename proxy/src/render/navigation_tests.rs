@@ -1,3 +1,5 @@
+// Modified for lean4mz from zed-lean4. See THIRD_PARTY_NOTICES.md.
+
 use super::*;
 use crate::infoview::{Goals, parse_tactic};
 use serde_json::json;

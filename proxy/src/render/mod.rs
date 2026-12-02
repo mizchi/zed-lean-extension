@@ -1,3 +1,5 @@
+// Modified for lean4mz from zed-lean4. See THIRD_PARTY_NOTICES.md.
+
 //! Renders the infoview as Markdown for Zed's Markdown preview.
 //!
 //! Layout, top to bottom:

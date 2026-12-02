@@ -1,3 +1,5 @@
+# Modified for lean4mz from zed-lean4. See THIRD_PARTY_NOTICES.md.
+
 [package]
 name = "lean-proxy"
 version = "0.5.0"

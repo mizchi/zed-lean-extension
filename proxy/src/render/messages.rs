@@ -1,3 +1,5 @@
+// Modified for lean4mz from zed-lean4. See THIRD_PARTY_NOTICES.md.
+
 //! Diagnostics: at the cursor line, counts, and all messages of the file.
 
 use super::Links;

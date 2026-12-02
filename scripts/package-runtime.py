@@ -26,7 +26,7 @@ with tempfile.TemporaryDirectory(dir=output) as temp:
     archive = Path(temp) / f"{name}.tar.gz"
     with tarfile.open(archive, "w:gz", dereference=True) as tar:
         tar.add(root / "target/release" / proxy, f"{name}/{proxy}")
-        for item in ("interactive", "LICENSE.txt"):
+        for item in ("interactive", "LICENSE", "LICENSES", "THIRD_PARTY_NOTICES.md"):
             tar.add(root / item, f"{name}/{item}")
         # The browser uses the prebuilt InfoView distribution. Resolve pnpm links now
         # so that neither symlinks nor the developer's package store are needed at runtime.

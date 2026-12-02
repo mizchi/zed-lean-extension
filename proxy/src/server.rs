@@ -1,3 +1,5 @@
+// Modified for lean4mz from zed-lean4. See THIRD_PARTY_NOTICES.md.
+
 //! Lean → Zed direction.
 //!
 //! Every message is forwarded except responses to the proxy's own requests (routed

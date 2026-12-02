@@ -116,4 +116,4 @@ The extension ID is `lean4mz`. You can install it in the same Zed profile as `le
 
 See the contribution guide to build from source, debug the extension in Zed, or run the tests. [CONTRIBUTING.md](CONTRIBUTING.md)
 
-The proxy, language settings, and snippets were adapted from zed-lean4 at commit `2871cfd`. The project is licensed under Apache-2.0. [Upstream source](https://github.com/blackbird314/zed-lean4/tree/2871cfdae996f934bf1809213e35a788d4d436ee) · [License](LICENSE.txt)
+lean4mz is licensed under MIT. The proxy, language definitions, and snippets adapted from zed-lean4 retain their Apache-2.0 license. [MIT license](LICENSE) · [Third-party notices](THIRD_PARTY_NOTICES.md)

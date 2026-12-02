@@ -1,5 +1,7 @@
 # InfoView backend
 
+> Adapted for lean4mz from zed-lean4. [Third-party notices](../THIRD_PARTY_NOTICES.md)
+
 The proxy owns communication with Lean, document versions, RPC sessions, and reference lifetimes. Markdown and a future GPUI view consume that data. The backend is part of this project; it does not require a separate service or published crate.
 
 ## Connecting a native view

@@ -1,3 +1,5 @@
+// Modified for lean4mz from zed-lean4. See THIRD_PARTY_NOTICES.md.
+
 //! Local source links understood by Zed's Markdown preview.
 
 use crate::infoview::SourcePosition;

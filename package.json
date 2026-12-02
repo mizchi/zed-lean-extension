@@ -1,6 +1,7 @@
 {
   "name": "zed-lean-interactive-infoview",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "scripts": {
     "test": "lake -d tests/browser build ProofWidgets.Component.HtmlDisplay && playwright test"

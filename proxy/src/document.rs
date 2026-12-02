@@ -1,3 +1,5 @@
+// Modified for lean4mz from zed-lean4. See THIRD_PARTY_NOTICES.md.
+
 //! Mirrors of the open documents, kept in sync from `didOpen` / `didChange` / `didClose`.
 
 use crate::lsp::{Position, text_document_uri};

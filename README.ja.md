@@ -116,4 +116,4 @@ LSP コマンド一覧が出ないときは、`.lean` ファイルにフォー�
 
 ソースからのビルド、Zed でのローカルデバッグ、テストの実行はコントリビューションガイドを参照。[CONTRIBUTING.md](CONTRIBUTING.md)
 
-プロキシ、言語設定、スニペットは [zed-lean4 の 2871cfd](https://github.com/blackbird314/zed-lean4/tree/2871cfdae996f934bf1809213e35a788d4d436ee) を取り込んだ。ライセンスは [Apache-2.0](LICENSE.txt)。
+lean4mz のライセンスは MIT。zed-lean4 から取り込んだプロキシ、言語定義、スニペットには Apache-2.0 が適用される。[MIT ライセンス](LICENSE) · [第三者ライセンスと出典](THIRD_PARTY_NOTICES.md)

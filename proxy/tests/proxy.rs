@@ -1,3 +1,5 @@
+// Modified for lean4mz from zed-lean4. See THIRD_PARTY_NOTICES.md.
+
 use lean_proxy::lsp::OWN_ID_PREFIX;
 use lean_proxy::{Config, framing, run};
 use serde_json::{Value, json};

@@ -1,3 +1,5 @@
+// Modified for lean4mz from zed-lean4. See THIRD_PARTY_NOTICES.md.
+
 //! LSP proxy between Zed and the Lean server.
 //!
 //! All traffic is forwarded unchanged, except that the proxy:
