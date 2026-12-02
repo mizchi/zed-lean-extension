@@ -10,16 +10,8 @@ Lean 4 の証明を書きながら、カーソル位置のゴール・仮定・�
 
 Zed と [elan](https://lean-lang.org/install/) をインストールし、プロジェクトのフォルダーで `lean --version` と `lake --version` が通ることを確認する。ブラウザの対話型 InfoView を使う場合は Node.js 24 以降も用意する。
 
-1. GitHub にサインインし、[Build and distribute](https://github.com/mizchi/zed-lean-extension/actions/workflows/build.yml?query=branch%3Amain) で成功した `main` の実行を開く。
-2. ページ下部の **Artifacts** から、拡張本体の `dist-extension` と、自分の環境に合うランタイムを**同じ実行**からダウンロードする。
-
-   | OS | x64（Intel / AMD） | arm64 |
-   | --- | --- | --- |
-   | macOS | `dist-macos-x64` | `dist-macos-arm64`（Apple Silicon） |
-   | Linux | `dist-linux-x64` | `dist-linux-arm64` |
-   | Windows | `dist-windows-x64` | `dist-windows-arm64` |
-
-3. それぞれの ZIP を開き、中の `lean4mz-extension.tar.gz` と `lean-infoview-…tar.gz` を同じ空のフォルダーに置く。Zed を終了し、そのフォルダーで下記のコマンドを実行する。すでに `lean4mz` を **Install Dev Extension** で入れている場合は、配布版に切り替える前にその開発版をアンインストールする。
+1. GitHub の最新リリースの **Assets** から `lean4mz-extension.tar.gz` をダウンロードする。[最新リリース](https://github.com/mizchi/zed-lean-extension/releases/latest) · [拡張本体をダウンロード](https://github.com/mizchi/zed-lean-extension/releases/latest/download/lean4mz-extension.tar.gz)
+2. すでに `lean4mz` を **Install Dev Extension** で入れている場合は、配布版に切り替える前にその開発版をアンインストールする。Zed を終了し、ダウンロードしたファイルがあるフォルダーで下記のコマンドを実行する。
 
 **macOS / Linux**
 
@@ -28,9 +20,8 @@ case "$(uname -s)" in
   Darwin) extensions="$HOME/Library/Application Support/Zed/extensions" ;;
   Linux)  extensions="${XDG_DATA_HOME:-$HOME/.local/share}/zed/extensions" ;;
 esac
-mkdir -p "$extensions/installed/lean4mz" "$extensions/work/lean4mz"
+mkdir -p "$extensions/installed/lean4mz"
 tar -xzf lean4mz-extension.tar.gz -C "$extensions/installed/lean4mz"
-tar -xzf lean-infoview-*.tar.gz -C "$extensions/work/lean4mz"
 ```
 
 **Windows（PowerShell）**
@@ -38,16 +29,11 @@ tar -xzf lean-infoview-*.tar.gz -C "$extensions/work/lean4mz"
 ```powershell
 $extensions = Join-Path $env:LOCALAPPDATA 'Zed/extensions'
 $installed = Join-Path $extensions 'installed/lean4mz'
-$work = Join-Path $extensions 'work/lean4mz'
-New-Item -ItemType Directory -Force -Path $installed, $work | Out-Null
+New-Item -ItemType Directory -Force -Path $installed | Out-Null
 tar.exe -xzf lean4mz-extension.tar.gz -C $installed
-$runtime = Get-Item .\lean-infoview-*.tar.gz
-tar.exe -xzf $runtime.FullName -C $work
 ```
 
-Zed で Lean プロジェクトのフォルダーを開き、`.lean` ファイルに `#eval 6 * 7` と入力する。`.lake/InfoView.md` に `42` が表示されれば導入完了。左右に並べる操作は「[左右に並べて試す](#左右に並べて試す)」を参照。
-
-タグ付きの [GitHub Release](https://github.com/mizchi/zed-lean-extension/releases) から導入するときは、本体を同じ `installed/lean4mz` に展開する。初回に同じタグのランタイムを自動取得する。CI 版を更新するときは、新しい実行の本体とランタイムを組で入れ替える。[Zed のインストール先](https://zed.dev/docs/extensions/installing-extensions)
+3. Zed を起動し、`.lean` ファイルを開く。初回は同じリリースから OS と CPU に合うランタイムを自動で取得する。`#eval 6 * 7` と入力し、`.lake/InfoView.md` に `42` が表示されれば導入完了。[左右に並べて試す](#左右に並べて試す)
 
 ### 本家の Lean 4 拡張と使い分ける
 

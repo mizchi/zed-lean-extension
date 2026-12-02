@@ -10,16 +10,8 @@ See the proof goal, local hypotheses, expected type, and `#eval` results beside 
 
 Install Zed and elan, then run `lean --version` and `lake --version` from your project directory to verify the toolchain. Install Node.js 24 or later to use the interactive InfoView in your browser. [Lean installation guide](https://lean-lang.org/install/)
 
-1. Sign in to GitHub and open a successful run on `main`. [Build and distribute workflow](https://github.com/mizchi/zed-lean-extension/actions/workflows/build.yml?query=branch%3Amain)
-2. Under **Artifacts**, download `dist-extension` and the runtime for your platform **from the same run**.
-
-   | OS | x64 (Intel / AMD) | arm64 |
-   | --- | --- | --- |
-   | macOS | `dist-macos-x64` | `dist-macos-arm64` (Apple Silicon) |
-   | Linux | `dist-linux-x64` | `dist-linux-arm64` |
-   | Windows | `dist-windows-x64` | `dist-windows-arm64` |
-
-3. Open both ZIP files and put `lean4mz-extension.tar.gz` and `lean-infoview-…tar.gz` in the same empty directory. If you previously installed `lean4mz` with **Install Dev Extension**, uninstall that copy before switching to the packaged build. Quit Zed and run the commands below from the directory containing the two archives.
+1. Download `lean4mz-extension.tar.gz` from the **Assets** section of the latest GitHub Release. [Latest release](https://github.com/mizchi/zed-lean-extension/releases/latest) · [Download the extension](https://github.com/mizchi/zed-lean-extension/releases/latest/download/lean4mz-extension.tar.gz)
+2. If you previously installed `lean4mz` with **Install Dev Extension**, uninstall that copy before switching to the release build. Quit Zed and run the commands below from the directory containing the downloaded archive.
 
 **macOS / Linux**
 
@@ -28,9 +20,8 @@ case "$(uname -s)" in
   Darwin) extensions="$HOME/Library/Application Support/Zed/extensions" ;;
   Linux)  extensions="${XDG_DATA_HOME:-$HOME/.local/share}/zed/extensions" ;;
 esac
-mkdir -p "$extensions/installed/lean4mz" "$extensions/work/lean4mz"
+mkdir -p "$extensions/installed/lean4mz"
 tar -xzf lean4mz-extension.tar.gz -C "$extensions/installed/lean4mz"
-tar -xzf lean-infoview-*.tar.gz -C "$extensions/work/lean4mz"
 ```
 
 **Windows (PowerShell)**
@@ -38,16 +29,11 @@ tar -xzf lean-infoview-*.tar.gz -C "$extensions/work/lean4mz"
 ```powershell
 $extensions = Join-Path $env:LOCALAPPDATA 'Zed/extensions'
 $installed = Join-Path $extensions 'installed/lean4mz'
-$work = Join-Path $extensions 'work/lean4mz'
-New-Item -ItemType Directory -Force -Path $installed, $work | Out-Null
+New-Item -ItemType Directory -Force -Path $installed | Out-Null
 tar.exe -xzf lean4mz-extension.tar.gz -C $installed
-$runtime = Get-Item .\lean-infoview-*.tar.gz
-tar.exe -xzf $runtime.FullName -C $work
 ```
 
-Open a Lean project in Zed and enter `#eval 6 * 7` in a `.lean` file. If `.lake/InfoView.md` shows `42`, the extension is working. [Open the side-by-side preview](#try-the-side-by-side-preview)
-
-To install from a tagged release, extract the extension archive into the same `installed/lean4mz` directory. The extension downloads the runtime for that tag on first use. When updating from a CI build, replace the extension and runtime together with artifacts from the new run. [GitHub Releases](https://github.com/mizchi/zed-lean-extension/releases) · [Zed installation paths](https://zed.dev/docs/extensions/installing-extensions)
+3. Reopen Zed and open a `.lean` file. On first use, the extension downloads the runtime for your OS and CPU from the same release. Enter `#eval 6 * 7` and check that `.lake/InfoView.md` shows `42`. [Open the side-by-side preview](#try-the-side-by-side-preview)
 
 ### Use alongside the Gallery extension
 
