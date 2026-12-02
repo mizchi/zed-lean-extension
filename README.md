@@ -1,23 +1,25 @@
 # Lean 4 InfoView for Zed
 
-Lean 4 の証明を書きながら、カーソル位置のゴール・仮定・期待される型・`#eval` の結果を Zed の隣のペインで読める。InfoView は未保存の編集にも追従する。
+English · [日本語](README.ja.md)
 
-![Zed の左ペインで三角数を定義し、右の InfoView で証明ゴール「⊢ triangle 4 = 10」と評価値 21 を表示している](docs/images/zed-infoview.jpg)
+See the proof goal, local hypotheses, expected type, and `#eval` results beside your Lean 4 code in Zed. InfoView follows the cursor and updates as you edit, including before you save.
 
-## インストール
+![Zed shows Lean code on the left and the goal ⊢ triangle 4 = 10 and evaluation result 21 in InfoView on the right](docs/images/zed-infoview.jpg)
 
-Zed と [elan](https://lean-lang.org/install/) をインストールし、プロジェクトのフォルダーで `lean --version` と `lake --version` が通ることを確認する。ブラウザの対話型 InfoView を使う場合は Node.js 24 以降も用意する。
+## Install
 
-1. GitHub にサインインし、[Build and distribute](https://github.com/mizchi/zed-lean-extension/actions/workflows/build.yml?query=branch%3Amain) で成功した `main` の実行を開く。
-2. ページ下部の **Artifacts** から、拡張本体の `dist-extension` と、自分の環境に合うランタイムを**同じ実行**からダウンロードする。
+Install Zed and elan, then run `lean --version` and `lake --version` from your project directory to verify the toolchain. Install Node.js 24 or later to use the interactive InfoView in your browser. [Lean installation guide](https://lean-lang.org/install/)
 
-   | OS | x64（Intel / AMD） | arm64 |
+1. Sign in to GitHub and open a successful run on `main`. [Build and distribute workflow](https://github.com/mizchi/zed-lean-extension/actions/workflows/build.yml?query=branch%3Amain)
+2. Under **Artifacts**, download `dist-extension` and the runtime for your platform **from the same run**.
+
+   | OS | x64 (Intel / AMD) | arm64 |
    | --- | --- | --- |
-   | macOS | `dist-macos-x64` | `dist-macos-arm64`（Apple Silicon） |
+   | macOS | `dist-macos-x64` | `dist-macos-arm64` (Apple Silicon) |
    | Linux | `dist-linux-x64` | `dist-linux-arm64` |
    | Windows | `dist-windows-x64` | `dist-windows-arm64` |
 
-3. それぞれの ZIP を開き、中の `lean4mz-extension.tar.gz` と `lean-infoview-…tar.gz` を同じ空のフォルダーに置く。Zed を終了し、そのフォルダーで下記のコマンドを実行する。すでに `lean4mz` を **Install Dev Extension** で入れている場合は、配布版に切り替える前にその開発版をアンインストールする。
+3. Open both ZIP files and put `lean4mz-extension.tar.gz` and `lean-infoview-…tar.gz` in the same empty directory. If you previously installed `lean4mz` with **Install Dev Extension**, uninstall that copy before switching to the packaged build. Quit Zed and run the commands below from the directory containing the two archives.
 
 **macOS / Linux**
 
@@ -31,7 +33,7 @@ tar -xzf lean4mz-extension.tar.gz -C "$extensions/installed/lean4mz"
 tar -xzf lean-infoview-*.tar.gz -C "$extensions/work/lean4mz"
 ```
 
-**Windows（PowerShell）**
+**Windows (PowerShell)**
 
 ```powershell
 $extensions = Join-Path $env:LOCALAPPDATA 'Zed/extensions'
@@ -43,13 +45,13 @@ $runtime = Get-Item .\lean-infoview-*.tar.gz
 tar.exe -xzf $runtime.FullName -C $work
 ```
 
-Zed で Lean プロジェクトのフォルダーを開き、`.lean` ファイルに `#eval 6 * 7` と入力する。`.lake/InfoView.md` に `42` が表示されれば導入完了。左右に並べる操作は「[左右に並べて試す](#左右に並べて試す)」を参照。
+Open a Lean project in Zed and enter `#eval 6 * 7` in a `.lean` file. If `.lake/InfoView.md` shows `42`, the extension is working. [Open the side-by-side preview](#try-the-side-by-side-preview)
 
-タグ付きの [GitHub Release](https://github.com/mizchi/zed-lean-extension/releases) から導入するときは、本体を同じ `installed/lean4mz` に展開する。初回に同じタグのランタイムを自動取得する。CI 版を更新するときは、新しい実行の本体とランタイムを組で入れ替える。[Zed のインストール先](https://zed.dev/docs/extensions/installing-extensions)
+To install from a tagged release, extract the extension archive into the same `installed/lean4mz` directory. The extension downloads the runtime for that tag on first use. When updating from a CI build, replace the extension and runtime together with artifacts from the new run. [GitHub Releases](https://github.com/mizchi/zed-lean-extension/releases) · [Zed installation paths](https://zed.dev/docs/extensions/installing-extensions)
 
-### 本家の Lean 4 拡張と使い分ける
+### Use alongside the Gallery extension
 
-この拡張の ID は `lean4mz`。Gallery の `lean4` と同じプロファイルにインストールできる。両方を入れた場合は、プロジェクトの `.zed/settings.json` で使いたい言語サーバーを一つ選ぶ。下の設定はこの拡張を選ぶ。本家を使うプロジェクトでは `lean4-lsp` に替える。
+The extension ID is `lean4mz`. You can install it in the same Zed profile as `lean4` from the Gallery. If both are installed, pick one language server in your project's `.zed/settings.json`. Use `lean4mz-lsp` for this extension or `lean4-lsp` for the Gallery extension.
 
 ```json
 {
@@ -59,19 +61,19 @@ Zed で Lean プロジェクトのフォルダーを開き、`.lean` ファイ�
 }
 ```
 
-旧 ID の開発版から移行するときは、Zed を終了し、`installed/lean4` がこのリポジトリへの開発用リンクであることを確認して `installed/lean4mz` に改名する。この拡張の言語サーバー設定は `lsp.lean4mz-lsp` に置く。`binary.path` に `lake` や `lean` を指定すると Zed がそれを直接起動するため、InfoView を使う場合は `binary.path` を省略する。
+To migrate a dev install with the old ID, quit Zed and confirm that `installed/lean4` is a symlink to this repository. Rename it to `installed/lean4mz`. Put language server settings for this extension under `lsp.lean4mz-lsp`. Leave `binary.path` unset when using InfoView, since Zed launches a configured `lake` or `lean` binary directly.
 
-## CI と配布
+## CI and distribution
 
-ブランチへの push、PR、手動実行で、[ワークフロー](.github/workflows/build.yml) が Zed 公式のビルダーで拡張 WASM、Tree-sitter 文法、言語設定、スニペットを一つにまとめる。各 OS・CPU のジョブではネイティブプロキシとブラウザ用依存を別のアーカイブにし、展開後に起動する。Linux x64 では実際の Lean と Chromium で対話操作も検証する。
+The build workflow runs on branch pushes, pull requests, and manual dispatch. Zed's official builder packages the extension WASM, Tree-sitter grammar, language settings, and snippets. Each platform job packages the native proxy with the browser dependencies and starts the runtime from the extracted archive. The Linux x64 job also tests the interactive InfoView with Lean and Chromium. [Build workflow](.github/workflows/build.yml)
 
-`extension.toml` と `Cargo.toml` のバージョンに対応する `v<version>` タグを push すると、すべてのビルドとテストの成功後に 7 個のアーカイブと `SHA256SUMS` が GitHub Release に載る。手元の OS 向けのランタイムは `just package-runtime` でも作れる（Python 3.11 以降）。
+Push a `v<version>` tag that matches the versions in `extension.toml` and `Cargo.toml` to publish seven archives and `SHA256SUMS` to GitHub Releases after all build and test jobs pass. Run `just package-runtime` with Python 3.11 or later to build a runtime archive for your own platform.
 
-このリポジトリは `lean4mz` を独立して開発・配布する。Zed の公式 Gallery への掲載は別途レジストリへの申請と審査が必要になる。[公式の公開手順](https://zed.dev/docs/extensions/publishing/publishing-guide)・[登録要件](https://zed.dev/docs/extensions/publishing/prerequisites)
+This repository develops and distributes `lean4mz` independently. Listing it in the Zed Gallery requires a submission and review. [Publishing guide](https://zed.dev/docs/extensions/publishing/publishing-guide) · [Publishing prerequisites](https://zed.dev/docs/extensions/publishing/prerequisites)
 
-## 開発版をソースから入れる
+## Install a development build from source
 
-Zed、rustup の安定版 Rust、just、elan、Node.js 24 以降、pnpm を用意する。Zed の環境から `lean`、`lake`、`node` を起動できるようにする。
+Install Zed, stable Rust via rustup, just, elan, Node.js 24 or later, and pnpm. Make sure Zed can find `lean`, `lake`, and `node`.
 
 ```sh
 git clone https://github.com/mizchi/zed-lean-extension.git
@@ -79,64 +81,64 @@ cd zed-lean-extension
 just build
 ```
 
-Zed の拡張一覧で **Install Dev Extension** を選び、このリポジトリのルートを指定する。Zed は初回に Lean の Tree-sitter 文法を取得してコンパイルする。チェックアウトを移動したときは、移動先で再ビルドして開発拡張をインストールし直す。
+In Zed's Extensions view, choose **Install Dev Extension** and select this repository's root directory. Zed fetches and compiles the Lean Tree-sitter grammar on the first install. If you move the checkout, rebuild from the new location and reinstall the dev extension.
 
-## 左右に並べて試す
+## Try the side-by-side preview
 
-1. このフォルダーを Zed で開き、[Scratch.lean](Scratch.lean) を選ぶ。初回は拡張が `.lake/InfoView.md` を開く。
-2. `InfoView.md` の Markdown ソースを選び、コマンドパレットで **markdown: open preview to the side** を実行する。左ペインを `Scratch.lean` に戻す。左右の配置は手動で、以後のプレビュー更新は自動。
-3. `decide` の先頭にカーソルを置くと `⊢ triangle 4 = 10` が見える。`#eval triangle 6` の引数を `7` に変えると、保存前に評価値が `21` から `28` に変わる。
+1. Open the repository folder in Zed and select the sample file. The extension opens `.lake/InfoView.md` on first use. [Scratch.lean](Scratch.lean)
+2. Select the `InfoView.md` source tab and run **markdown: open preview to the side** from the command palette. Switch the left pane back to `Scratch.lean`. The preview updates automatically once the panes are in place.
+3. Put the cursor at the start of `decide` to see `⊢ triangle 4 = 10`. Change the argument in `#eval triangle 6` to `7` to see the result update from `21` to `28` before saving.
 
-ペインを閉じた場合は Lean ファイルで **lsp command selector: toggle → Lean 4: Open InfoView** を実行するか、生成先の `.lake/InfoView.md` を開く。
+To reopen the pane, focus a Lean file and use **lsp command selector: toggle → Lean 4: Open InfoView** or open `.lake/InfoView.md`.
 
-## 部分式の型・トレース・ProofWidgets
+## Subexpression types, traces, and ProofWidgets
 
-Lean ファイルにカーソルを置き、コマンドパレットで **lsp command selector: toggle → Lean 4: Open Interactive InfoView** を選ぶ。既定ブラウザに公式 Lean InfoView が開き、Zed と同じ Lean サーバーのカーソル位置・未保存の編集を表示する。Zed 内の Markdown ペインも併用できる。
+Focus a Lean file and use **lsp command selector: toggle → Lean 4: Open Interactive InfoView**. Zed opens the official Lean InfoView in your default browser. It follows the cursor and unsaved edits through the same language server Zed uses. You can keep the Markdown pane open alongside it.
 
-| 試すこと | 操作 |
+| Feature | How to use it |
 | --- | --- |
-| 部分式の型 | ゴールに含まれる変数や式にマウスを置くと、ポップアップにその部分式の型が出る。 |
-| トレース | **All Messages** を開き、トレース行の三角をクリックする。Lean から子ノードを取得して展開する。 |
-| ProofWidgets | `#widget` や ProofWidgets4 の `#html` の行にカーソルを置く。表示された React コンポーネントのボタンや開閉項目を操作できる。 |
+| Subexpression types | Hover over a variable or expression in a goal to see its type. |
+| Traces | Open **All Messages** and click the disclosure arrow on a trace. InfoView fetches its children from Lean and displays them. |
+| ProofWidgets | Move the cursor to a `#widget` command or a ProofWidgets4 `#html` command. You can interact with the React component, including its buttons and disclosure controls. |
 
-![ブラウザの InfoView で変数 n の型 Nat を表示し、Parent trace を展開して子トレースを表示している](docs/images/interactive-infoview.png)
+![The browser InfoView shows a Nat type popup for n and an expanded trace with a child message](docs/images/interactive-infoview.png)
 
-この画面は信頼する Lean プロジェクトで開く。プロジェクトが提供したウィジェットの JavaScript をブラウザで実行する。InfoView のライブラリはローカル配信され、Zed と Lean を同じマシンで使うローカル開発向けに、接続先をループバックに限定している。Zed の言語サーバーを再起動したら、同じコマンドで開き直す。
+Open the interactive view in Lean projects you trust, since it runs JavaScript from project widgets in your browser. The InfoView library is served over loopback for local development with Zed and Lean on the same machine. Reopen the browser view with the same command after restarting the language server.
 
-実例は [Demo.lean](tests/browser/Demo.lean)。`just test` の実行後、Zed で `tests/browser` をプロジェクトとして開く。Restricted Mode が表示されたら、このサンプルフォルダーを信頼して Lean サーバーを起動する。
+Run `just test`, then open the `tests/browser` project folder in Zed to try the examples. If Zed opens it in Restricted Mode, trust the sample folder to start the Lean language server. [Demo.lean](tests/browser/Demo.lean)
 
-未保存の編集への追従を試すには、`#widget counter` の行にカーソルを置き、対話型 InfoView を開く。ボタンに **Count 3** と表示されたら、Zed で同じ行の `initial := 3` を `initial := 9` に書き換える。保存前に **Count 9** に変わり、ボタンをクリックすると **Count 10** になる。[公式 InfoView の埋め込み仕様](https://github.com/leanprover/vscode-lean4/tree/v0.0.244/lean4-infoview)
+To try a widget with unsaved edits, put the cursor on `#widget counter` and open the interactive InfoView. When the button shows **Count 3**, change `initial := 3` to `initial := 9` on the same line in Zed. The button changes to **Count 9** before you save. Click it to see **Count 10**. [Lean InfoView embedding documentation](https://github.com/leanprover/vscode-lean4/tree/v0.0.244/lean4-infoview)
 
-## Markdown ペインの表示を切り替える
+## Control the Markdown pane
 
-Lean ソース側にフォーカスを置き、コマンドパレットで **lsp command selector: toggle** を開く。次の名前で検索し、Enter で実行する。同じコマンドをもう一度実行すると元の表示に戻る。
+Focus the Lean source and open **lsp command selector: toggle** from the command palette. Search for one of the following commands and press Enter. Run the same command again to restore the previous setting.
 
-| コマンド（先頭の `Lean 4: Toggle` は共通） | 動作 |
+| Command (all start with `Lean 4: Toggle`) | Behavior |
 | --- | --- |
-| `InfoView Updates` | 右ペイン全体を一時停止する。左で証明を編集しても表示は固定され、再開すると現在のカーソル位置と未保存の編集に追従する。 |
-| `Expected Type` | カーソル位置の期待型を表示する。 |
-| `All Messages` | ファイル全体のメッセージ一覧を表示する。カーソル位置の診断は引き続き読める。 |
-| `Type Assumptions` / `Instance Assumptions` | 型変数の仮定と型クラスのインスタンスを個別に表示する。 |
-| `Inaccessible Assumptions` / `Let Values` | 名前に `✝` が付く仮定と、ローカルの `let` 束縛の値を個別に表示する。 |
+| `InfoView Updates` | Pause the entire right pane while editing in the left pane. Resume to catch up with the current cursor and unsaved edits. |
+| `Expected Type` | Show the expected type at the cursor. |
+| `All Messages` | Show messages from the entire file. Diagnostics at the cursor remain visible. |
+| `Type Assumptions` / `Instance Assumptions` | Toggle type-variable assumptions and type class instances independently. |
+| `Inaccessible Assumptions` / `Let Values` | Toggle assumptions whose names contain `✝` and the values of local `let` bindings independently. |
 
-表示の選択は言語サーバーのセッション中有効。一時停止中の設定変更は再開時に反映する。仮定のフィルターには Lean が返す構造化ゴールを使う。旧サーバーがプレーンテキストだけを返す場合は、そのテキストをそのまま表示する。
+These settings apply for the language server session. Changes made while the pane is paused take effect when it resumes. The assumption filters use structured goals from Lean. With older servers that return plain-text goals, the pane displays that text as provided.
 
-## VS Code 版との対応
+## VS Code feature comparison
 
-比較対象は公式拡張 v0.0.244。証明ゴール、期待型、診断、定義への移動、Unicode 略記は Zed でも使える。定義への移動はゴール下の **Definitions** リンクから行う。[公式版のコマンド一覧](https://github.com/leanprover/vscode-lean4/blob/v0.0.244/vscode-lean4/package.json)
+Proof goals, expected types, diagnostics, go to definition, and Unicode abbreviations are available in Zed. Use the **Definitions** links below the goal to jump to a definition. The comparison uses version 0.0.244 of the official VS Code extension. [VS Code command list](https://github.com/leanprover/vscode-lean4/blob/v0.0.244/vscode-lean4/package.json)
 
-| 公式版の機能 | Zed での対応 |
+| VS Code feature | Support in Zed |
 | --- | --- |
-| InfoView の一時停止・表示項目の切り替え | 上の7コマンド。Zed では表示中の Markdown 全体を一時停止する。 |
-| 複数の証明位置のピン留め | ブラウザ版のピンで固定できる。Markdown ペインは現在の表示の一時停止に対応。 |
-| 部分式にマウスを合わせて型を表示・トレースを展開 | ブラウザ版でホバーによる型表示と遅延トレースの展開に対応。 |
-| ProofWidgets の対話 UI | ブラウザ版でプロジェクトのウィジェットを実行する。Markdown ペインには代替テキストを表示する。 |
-| モジュールの import / imported-by ツリー、elan・Lake の管理画面 | 未移植。Lake プロジェクトの言語サーバーは起動できる。 |
+| Pause InfoView and toggle what it displays | The seven commands above control the Markdown pane. Pausing freezes the entire pane. |
+| Pin multiple proof positions | Pins are available in the browser InfoView. The Markdown pane can pause at the current position. |
+| Hover to see subexpression types and expand traces | Both are available in the browser InfoView. Children are fetched when you expand a trace. |
+| Interactive ProofWidgets | The browser executes project widgets. The Markdown pane shows fallback text. |
+| Import and imported-by trees, elan and Lake management UI | Pending. The extension can start the language server for Lake projects. |
 
-## 実装とテスト
+## Implementation and tests
 
-[src/lib.rs](src/lib.rs) が Zed とネイティブの [lean-proxy](proxy) を接続する。プロジェクトルートに `lakefile.toml` または `lakefile.lean` がある場合は `lake serve --`、単独ファイルでは `lean --server` を起動する。Lake の依存モジュールを使う場合は Lake ファイルのあるフォルダーを開き、必要なライブラリを先に `lake build` する。
+The Zed extension launches the native proxy. It runs `lake serve --` when the project root has a `lakefile.toml` or `lakefile.lean`, and `lean --server` for standalone files. For projects that use Lake dependencies, open the directory with the Lake file and run `lake build` to build the required libraries. [Zed adapter](src/lib.rs) · [Lean proxy](proxy)
 
-`just test` はプロキシの Rust テストと、実際の Lean を使った [統合テスト](tests/test_preview.py) を実行する。統合テストには Python 3.9 以降を使う。ブラウザの E2E は Playwright の Chromium、Lean、ProofWidgets4 v0.0.120 を使う。初回は `pnpm exec playwright install chromium` で Chromium を用意する。サンプルとテストの Lean バージョンは [lean-toolchain](lean-toolchain) に固定している。
+`just test` runs the Rust proxy tests, Python integration tests against Lean, and browser tests with Playwright Chromium and ProofWidgets4 v0.0.120. Use Python 3.9 or later for the integration tests. Run `pnpm exec playwright install chromium` to install Chromium for the first test run. The examples and tests use a pinned Lean version. [Integration tests](tests/test_preview.py) · [Lean toolchain](lean-toolchain)
 
-プロキシ、言語設定、スニペットは [zed-lean4 の 2871cfd](https://github.com/blackbird314/zed-lean4/tree/2871cfdae996f934bf1809213e35a788d4d436ee) を取り込んだ。ライセンスは [Apache-2.0](LICENSE.txt)。
+The proxy, language settings, and snippets were adapted from zed-lean4 at commit `2871cfd`. The project is licensed under Apache-2.0. [Upstream source](https://github.com/blackbird314/zed-lean4/tree/2871cfdae996f934bf1809213e35a788d4d436ee) · [License](LICENSE.txt)
