@@ -1,6 +1,7 @@
 import { expect } from '@playwright/test'
 import { readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { test } from './infoview.fixture.mjs'
 
 test('type popup shows the type of a hovered subexpression', async ({ page, infoview }) => {
@@ -14,6 +15,31 @@ test('type popup shows the type of a hovered subexpression', async ({ page, info
   expect(infoview.methods).toContain('Lean.Widget.InteractiveDiagnostics.infoToInteractive')
   await page.mouse.move(0, 0)
   await expect(popup).toBeHidden()
+})
+
+test('inserts the current goal into the unsaved editor buffer as a comment', async ({ page, infoview }) => {
+  await infoview.openAt('rfl')
+  await expect(page.locator('[data-is-goal]').first()).toBeVisible({ timeout: 12000 })
+  const insert = page.getByRole('button', { name: 'Insert goal as comment' })
+  await expect(insert).toBeEnabled({ timeout: 2000 })
+  await insert.focus()
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('status')).toHaveText('Inserted goal as comment.')
+  const demo = await readFile(new URL('Demo.lean', import.meta.url), 'utf8')
+  const line = demo.split('\n').findIndex((text) => text.includes('rfl'))
+  const at = { line, character: 0 }
+  expect(infoview.edits).toEqual([{
+    documentChanges: [{
+      textDocument: { uri: pathToFileURL(infoview.source).href, version: 1 },
+      edits: [{ range: { start: at, end: at }, newText: '-- n : Nat\n-- ⊢ n = n\n' }],
+    }],
+  }])
+  expect(await readFile(infoview.source, 'utf8')).toBe('-- saved buffer\n')
+
+  await infoview.openAt('#widget counter')
+  await insert.click()
+  await expect(page.getByRole('status')).toHaveText('No proof goal at the Lean cursor.')
+  expect(infoview.edits).toHaveLength(1)
 })
 
 test('lazy trace fetches children on expansion and hides them on collapse', async ({ page, infoview }) => {

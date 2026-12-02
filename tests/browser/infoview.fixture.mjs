@@ -60,6 +60,11 @@ export const test = base.extend({
       new rpc.StreamMessageWriter(child.stdin),
     )
     let preview
+    const edits = []
+    conn.onRequest('workspace/applyEdit', ({ edit }) => {
+      edits.push(edit)
+      return { applied: true }
+    })
     conn.onRequest('window/showDocument', (params) => {
       if (params.external) preview = params.uri
       return { success: true }
@@ -93,14 +98,17 @@ export const test = base.extend({
       const init = await conn.sendRequest('initialize', {
         processId: process.pid,
         rootUri: pathToFileURL(cwd).href,
-        capabilities: { window: { showDocument: { support: true } } },
+        capabilities: {
+          window: { showDocument: { support: true } },
+          workspace: { applyEdit: true, workspaceEdit: { documentChanges: true } },
+        },
       })
       expect(init.capabilities.executeCommandProvider.commands).toContain(openCommand)
       await conn.sendNotification('initialized', {})
       await conn.sendNotification('textDocument/didOpen', {
         textDocument: { uri, languageId: 'lean4', version, text: body },
       })
-      await use({ openAt, replaceInBuffer, methods, source, cwd })
+      await use({ openAt, replaceInBuffer, methods, source, cwd, edits })
       await conn.sendRequest('shutdown')
       await conn.sendNotification('exit')
     } finally {

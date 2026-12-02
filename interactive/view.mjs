@@ -208,6 +208,28 @@ export class InteractiveView {
       if (!this.documents.has(uri)) throw new Error('Lean document is closed.')
     }
     switch (method) {
+      case 'insertGoalComment': {
+        const cursor = this.cursor
+        if (!cursor) throw new Error('Move the cursor into a Lean file first.')
+        requireOpen(cursor.uri)
+        const doc = this.documents.get(cursor.uri)
+        const version = doc.version
+        const target = { textDocument: { uri: cursor.uri }, position: cursor.range.start }
+        const result = await this.transport.lean('$/lean/plainGoal', target, signal)
+        if (
+          cursor !== this.cursor ||
+          doc !== this.documents.get(cursor.uri) ||
+          version !== doc.version
+        )
+          throw new Error('The Lean cursor or buffer changed. Try again.')
+        if (!result?.goals?.length) throw new Error('No proof goal at the Lean cursor.')
+        const comment = result.goals
+          .join('\n\n')
+          .split('\n')
+          .map((line) => (line ? '-- ' + line : '--'))
+          .join('\n')
+        return this.invoke('insertText', [comment, 'above', target], sessions, signal)
+      }
       case 'restartFile':
         requireOpen(uri)
         return this.transport.lean(

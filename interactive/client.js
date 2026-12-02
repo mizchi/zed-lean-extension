@@ -1,6 +1,7 @@
 import { renderInfoview } from '@leanprover/infoview'
 
 const status = document.getElementById('status')
+const goalComment = document.getElementById('insert-goal-comment')
 const key = location.hash.slice(1)
 const socket = new WebSocket('ws://' + location.host + '/session/' + key)
 const pending = new Map()
@@ -73,8 +74,32 @@ api.restartFile = async (uri) => {
 }
 
 const ui = renderInfoview(api, document.getElementById('view'))
+let activeUri
+let insertingGoal = false
+function updateGoalComment() {
+  goalComment.disabled = insertingGoal || !activeUri || socket.readyState !== WebSocket.OPEN
+}
+goalComment.addEventListener('click', async () => {
+  insertingGoal = true
+  updateGoalComment()
+  status.hidden = true
+  try {
+    await call('insertGoalComment', [])
+    status.textContent = 'Inserted goal as comment.'
+  } catch (error) {
+    if (socket.readyState !== WebSocket.OPEN) return
+    status.textContent = error.message
+  } finally {
+    insertingGoal = false
+    updateGoalComment()
+  }
+  status.hidden = false
+})
+
 let initialized = false
 function cursor(loc) {
+  activeUri = loc?.uri
+  updateGoalComment()
   if (!initialized && loc) {
     initialized = true
     return ui.initialize(loc)
@@ -102,12 +127,15 @@ socket.onmessage = async ({ data }) => {
   else if (method === 'gotServerNotification') await serverNotification(...args)
   else if (method === 'sentClientNotification') {
     if (args[0] === 'textDocument/didClose') {
-      for (const cache of latest.values()) cache.delete(args[1].textDocument.uri)
+      const uri = args[1].textDocument.uri
+      for (const cache of latest.values()) cache.delete(uri)
+      if (activeUri === uri) await cursor(undefined)
     }
     await ui.sentClientNotification(...args)
   }
 }
 socket.onclose = () => {
+  updateGoalComment()
   status.hidden = false
   status.textContent = 'Disconnected. Open the interactive InfoView again from Zed.'
   for (const waiter of pending.values()) {

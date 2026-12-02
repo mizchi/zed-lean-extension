@@ -27,6 +27,10 @@ Open [Demo.lean](../tests/browser/Demo.lean). If Zed opens the sample in Restric
 
 Put the Zed cursor at the start of the final `rfl`. In the browser, hover over an `n` in the goal `⊢ n = n`. The popup shows `n : Nat`. Move the pointer away to close the popup.
 
+### Insert a goal as a comment
+
+With the Zed cursor still on the tactic, choose **Insert goal as comment** in the browser. The goal and its hypotheses are inserted on comment lines above the cursor line in Zed's unsaved buffer.
+
 ### Expand a trace
 
 Open **All Messages** and expand **Parent trace** to see **Expanded trace child**. The browser requests the children from Lean on expansion. Click again to collapse the trace.
