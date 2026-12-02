@@ -84,7 +84,7 @@ Restricted Mode が表示されたら、生成したサンプルフォルダー�
 
 ## 左右に並べて試す
 
-1. サンプルを Zed で開いた状態で、生成された `.lake/InfoView.md` を選び、コマンドパレットで **markdown: open preview to the side** を実行する。
+1. `Hello.lean` にフォーカスし、**lsp command selector: toggle → Lean 4: Open InfoView** で `.lake/InfoView.md` を開く。そのタブで **markdown: open preview to the side** を実行する。
 2. 左ペインを `Hello.lean` に戻す。`#eval 6 * 7` を `#eval 6 * 8` に変更すると、保存前に右ペインの結果が `42` から `48` に変わる。スクリーンショットの証明ゴールは次のサンプルで確認できる。[Scratch.lean](Scratch.lean)
 
 ペインを閉じた場合は Lean ファイルで **lsp command selector: toggle → Lean 4: Open InfoView** を実行するか、生成先の `.lake/InfoView.md` を開く。

@@ -24,7 +24,7 @@ If you still have a dev install under the old ID, quit Zed and confirm that `ins
 
 ## Debug locally
 
-1. Open `Scratch.lean` in Zed. Put the cursor at the start of `decide` and check that `.lake/InfoView.md` shows `⊢ triangle 4 = 10`.
+1. Open `Scratch.lean` in Zed and confirm it stays focused. Put the cursor at the start of `decide`, then use **lsp command selector: toggle → Lean 4: Open InfoView** and check that `.lake/InfoView.md` shows `⊢ triangle 4 = 10`.
 2. Change `#eval triangle 6` to `#eval triangle 7` and check that the preview updates from `21` to `28` before saving. [Side-by-side preview](README.md#try-the-side-by-side-preview)
 3. If the server fails to start, run **zed: open log** and look for `lean4mz-lsp`. If results are stale, run **dev: open language server logs**, select the Lean server, and check that the outgoing `textDocument/didOpen` or `textDocument/didChange` and incoming diagnostics refer to the same document version. Focus a Lean buffer and run **editor: restart language server** after making a fix.
 4. For the browser InfoView, run **Lean 4: Open Interactive InfoView** from the LSP command selector. Use the browser's Console and Network panels to inspect widget errors and the local WebSocket.

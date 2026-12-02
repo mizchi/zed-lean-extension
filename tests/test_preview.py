@@ -44,7 +44,7 @@ class PreviewTest(unittest.TestCase):
                 subprocess.run(["lake", "build", "Fixture"], cwd=root, check=True, capture_output=True)
             command = ["lake", "serve", "--"] if use_lake else ["lean", "--server"]
             with subprocess.Popen(
-                [PROXY, "--goals-file", preview, "--", *command],
+                [PROXY, "--goals-file", preview, "--no-auto-open", "--", *command],
                 cwd=root, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
             ) as server:
                 messages = queue.Queue()
@@ -68,6 +68,7 @@ class PreviewTest(unittest.TestCase):
                             msg = {}
                         if msg.get("method") == "window/showDocument":
                             self.assertEqual(msg["params"]["uri"], preview.as_uri())
+                            self.assertTrue(msg["params"]["takeFocus"])
                             send(id=msg["id"], result={"success": True})
                             opened = True
                         if predicate(msg):
@@ -141,7 +142,16 @@ example : ∀ (_ : Nat), True := by
                         **doc, "languageId": "lean4", "version": 1, "text": body,
                     }})
                     cursor(1, 2, 2)
+                    wait_for(lambda m: m.get("id") == 2)
                     wait_for(lambda _: rendered("⊢ p → p", "\n42\n```"))
+                    self.assertFalse(opened, "Opening a Lean file should leave InfoView closed")
+                    open_infoview = "Lean 4: Open InfoView"
+                    self.assertIn(open_infoview, commands)
+                    send(id="open-infoview", method="workspace/executeCommand",
+                         params={"command": open_infoview})
+                    open_reply = wait_for(lambda m: m.get("id") == "open-infoview")
+                    self.assertIn("result", open_reply)
+                    self.assertTrue(opened, "The command should ask Zed to open InfoView")
                     select("exact witness")
                     for name, visible in [("Type Assumptions", "α : Type"), ("Instance Assumptions", "inst : Inhabited α"),
                                           ("Let Values", "witness : α := ")]:
@@ -173,7 +183,6 @@ example : ∀ (_ : Nat), True := by
                     toggle("InfoView Updates")
                     wait_for(lambda _: rendered("⊢ p → p", "\n123\n```", "missingName", "Unknown identifier"))
                     self.assertNotIn("**InfoView paused**", preview.read_text())
-                    self.assertTrue(opened, "Zed should receive a request to open InfoView")
                     self.assertEqual(source.read_text(), "-- saved version\n")
                     send(id=4, method="shutdown", params=None)
                     wait_for(lambda m: m.get("id") == 4 and "result" in m)
