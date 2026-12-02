@@ -5,6 +5,7 @@
 
 use crate::abbrev::completion;
 use crate::commands;
+use crate::folding;
 use crate::framing;
 use crate::hover::{self, HoverWait};
 use crate::lsp::{Diagnostic, response_result, text_document_uri};
@@ -13,16 +14,23 @@ use crate::shared::{Event, Pending, Shared};
 use crate::status;
 use serde_json::Value;
 use std::io::{self, BufReader, Read};
+use std::sync::Arc;
 
 pub fn forward(shared: &Shared, input: impl Read) -> io::Result<()> {
     let mut reader = BufReader::new(input);
     while let Some(msg) = framing::read_message(&mut reader)? {
         if let Some(id) = msg.response_id() {
-            let (initialize, restart_action, pending) = {
+            let (initialize, restart_action, proof_folding, pending) = {
                 let mut state = shared.state();
                 let initialize = state.initialize_request.take_if(|request| request.id == id);
                 let restart_action = state.restart_actions.remove(&id);
-                (initialize, restart_action, state.pending.remove(&id))
+                let proof_folding = state.proof_folding_requests.remove(&id);
+                (
+                    initialize,
+                    restart_action,
+                    proof_folding,
+                    state.pending.remove(&id),
+                )
             };
             if let Some(initialize) = initialize {
                 let mut response = msg.value();
@@ -40,6 +48,21 @@ pub fn forward(shared: &Shared, input: impl Read) -> io::Result<()> {
             if let Some(uri) = restart_action {
                 let mut response = msg.value();
                 commands::append_restart_action(&mut response, &uri);
+                shared.send_client(&response);
+                continue;
+            }
+            if let Some((uri, document)) = proof_folding {
+                let mut response = msg.value();
+                let is_current = shared
+                    .state()
+                    .documents
+                    .get(&uri)
+                    .is_some_and(|current| Arc::ptr_eq(current, &document));
+                if is_current {
+                    folding::retain_proofs(&mut response, &document);
+                } else if let Some(result) = response.get_mut("result") {
+                    *result = Value::Null;
+                }
                 shared.send_client(&response);
                 continue;
             }

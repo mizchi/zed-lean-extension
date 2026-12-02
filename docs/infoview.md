@@ -30,6 +30,10 @@ example (p : Prop) : p → p := by
 
 The file and line at the top link back to the current source position. Message locations link to the relevant lines. Under a goal or expected type, **Definitions** links to declarations that Lean can resolve from those expressions. Click one to inspect where a symbol comes from.
 
+## Review and apply proof suggestions
+
+With Node.js available to Zed, run a tactic such as `simp?` and open its **Review Lean suggestions** link from the Markdown preview. The browser shows Lean's suggested replacement. Choose **Apply suggestion** to edit Zed's unsaved buffer. If the buffer has changed, reopen the link from the current preview.
+
 ## Control what the pane shows
 
 Return focus to the Lean editor and run **lsp command selector: toggle**. Run one of the following commands. Run it again to undo the toggle.

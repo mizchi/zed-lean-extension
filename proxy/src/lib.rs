@@ -33,6 +33,7 @@ mod abbrev;
 mod client;
 mod commands;
 mod document;
+mod folding;
 pub mod framing;
 mod goals;
 mod hover;

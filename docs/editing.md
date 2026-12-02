@@ -58,3 +58,30 @@ Lean 4.36 builds changed dependencies when opening a file by default. To build t
 ```
 
 Run **editor: restart language server** after changing the setting. Use **Lean 4: Restart File** to rebuild the current file's dependencies on demand. Set the option to `true` to explicitly enable automatic builds.
+
+## Fold proof bodies
+
+Enable proof-only folding in `.zed/settings.json` and restart the language server.
+
+```json
+{
+  "languages": {
+    "Lean 4": {
+      "document_folding_ranges": "on"
+    }
+  },
+  "lsp": {
+    "lean4mz-lsp": {
+      "initialization_options": {
+        "lean4mz": {
+          "proofFoldingOnly": true
+        }
+      }
+    }
+  }
+}
+```
+
+In a file containing multiline proofs, **editor: fold all** collapses the proof bodies and leaves the statements readable. Use the gutter control or **editor: unfold lines** on a proof's header to reopen that proof. **editor: unfold all** also clears manually selected folds.
+
+lean4mz uses Lean's proof ranges when available. On Lean 4.36 it detects ordinary `theorem`, `lemma`, and `example` bodies from syntax. If a file returns no proof ranges, Zed uses its regular folding rules. [Zed folding settings](https://zed.dev/docs/reference/all-settings#lsp-folding-ranges)

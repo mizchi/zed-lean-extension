@@ -33,6 +33,7 @@ pub type SourceBuffers = HashMap<String, Arc<Document>>;
 pub struct Links<'a> {
     source: Option<(&'a str, &'a Path, &'a SourceBuffers)>,
     definitions: Option<&'a Definitions>,
+    suggestion_review_url: Option<&'a str>,
     references: Vec<Value>,
     seen: HashSet<String>,
     limited: bool,
@@ -62,6 +63,21 @@ impl<'a> Links<'a> {
 
     fn source(&self, label: &str, position: SourcePosition) -> Option<String> {
         self.location(label, self.source?.0, position)
+    }
+
+    pub fn enable_suggestion_review(&mut self, url: Option<&'a str>) {
+        self.suggestion_review_url = url;
+    }
+
+    fn suggestion(&self, position: SourcePosition) -> Option<String> {
+        let url = self.suggestion_review_url?;
+        let (uri, _, buffers) = self.source?;
+        let document = buffers.get(uri)?;
+        let id = document.review_id.as_deref()?;
+        Some(format!(
+            "[Review Lean suggestions]({url}&document={id}&version={}&line={}&character={})\n\n",
+            document.version, position.line, position.character
+        ))
     }
 
     /// Links live outside fenced code so Zed can make them clickable.

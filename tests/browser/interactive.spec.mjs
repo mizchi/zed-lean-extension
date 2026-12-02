@@ -61,6 +61,53 @@ test('lazy trace fetches children on expansion and hides them on collapse', asyn
   await expect(parent).toBeVisible()
 })
 
+test('reviews and applies the original Lean edit from a Markdown suggestion link', async ({ page, infoview }) => {
+  await infoview.replaceInBuffer('  rfl', '  rfl\n\nexample (n : Nat) : n + 0 = n := by\n  simp?')
+  await infoview.openAt('simp?')
+  const markdown = path.join(infoview.cwd, 'InfoView.md')
+  const link = async () => {
+    const contents = await readFile(markdown, 'utf8').catch(() => '')
+    return contents.match(/\[Review Lean suggestions\]\(([^)]+)\)/)?.[1] ?? ''
+  }
+  await expect.poll(link).toContain('/review#')
+  const reviewUrl = await link()
+  const normalToken = new URL(page.url()).hash.slice(1)
+  expect(reviewUrl).not.toContain(normalToken)
+  await page.goto(reviewUrl)
+  const apply = page.getByRole('button', { name: 'Apply suggestion' }).first()
+  await expect(apply).toBeEnabled()
+  await expect(page.getByText(/simp only \[Nat\.add_zero\]/).first()).toBeVisible()
+  expect(infoview.edits).toEqual([])
+  const denied = await page.evaluate(() => new Promise((resolve, reject) => {
+    const key = new URLSearchParams(location.hash.slice(1)).get('key')
+    const socket = new WebSocket('ws://' + location.host + '/review/' + key)
+    socket.onerror = reject
+    socket.onopen = () => socket.send(JSON.stringify({ id: 1, method: 'insertGoalComment', args: [] }))
+    socket.onmessage = ({ data }) => {
+      socket.close()
+      resolve(JSON.parse(data).error?.message)
+    }
+  }))
+  expect(denied).toBe('Unsupported suggestion operation.')
+
+  await infoview.replaceInBuffer('  simp?', '  simp?\n-- changed while reviewing')
+  await apply.click()
+  await expect(page.getByRole('status')).toHaveText(/stale/i)
+  expect(infoview.edits).toEqual([])
+  await expect.poll(link).not.toBe(reviewUrl)
+  await expect.poll(link).toContain('/review#')
+  await page.goto(await link())
+  await page.getByRole('button', { name: 'Apply suggestion' }).first().click()
+  await expect(page.getByRole('status')).toHaveText('Applied suggestion in Zed.')
+  expect(infoview.edits).toEqual([{
+    documentChanges: [{
+      textDocument: { uri: pathToFileURL(infoview.source).href, version: 3 },
+      edits: [expect.objectContaining({ newText: 'simp only [Nat.add_zero]' })],
+    }],
+  }])
+  expect(await readFile(infoview.source, 'utf8')).toBe('-- saved buffer\n')
+})
+
 test('ProofWidgets counter receives unsaved props and responds to clicks', async ({ page, infoview }) => {
   await infoview.openAt('#widget counter')
   await expect(page.getByRole('button', { name: 'Count 3', exact: true })).toBeVisible()

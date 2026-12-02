@@ -1013,6 +1013,64 @@ fn applies_the_dependency_build_setting_only_without_an_explicit_open_mode() {
 }
 
 #[test]
+fn proof_folding_mode_preserves_statements_and_excludes_nonproof_regions() {
+    let source = "/- Keep this. -/\nnamespace Test\n\ndef visible : Nat := by\n  exact 1\n\ntheorem first : True := by\n  trivial\n\nlemma second (𝒏 : Nat) : 𝒏 = 𝒏 := by\n  rfl\n\nexample : True := by\n  trivial\n\nend Test\n";
+    let native = json!([
+        {"startLine": 1, "endLine": 15, "kind": "region"},
+        {"startLine": 3, "endLine": 4, "kind": "region"},
+    ]);
+    let native_proof = json!({"startLine": 6, "startCharacter": 20, "endLine": 7, "endCharacter": 9, "kind": "proof"});
+    for (mode, reported, expected) in [
+        (false, native.clone(), native.clone()),
+        (
+            true,
+            native.clone(),
+            json!([
+                {"startLine": 6, "startCharacter": 23, "endLine": 7, "endCharacter": 9, "kind": "proof"},
+                {"startLine": 9, "startCharacter": 36, "endLine": 10, "endCharacter": 5, "kind": "proof"},
+                {"startLine": 12, "startCharacter": 17, "endLine": 13, "endCharacter": 9, "kind": "proof"},
+            ]),
+        ),
+        (
+            true,
+            json!([native[0], native_proof]),
+            json!([native_proof]),
+        ),
+    ] {
+        let mut config = Config::new(PathBuf::from("unused.md"));
+        config.infoview = false;
+        let mut proxy = Proxy::start_with(config, move |input, mut output| {
+            thread::spawn(move || {
+                for msg in messages(input) {
+                    if msg["method"] == "textDocument/foldingRange" {
+                        framing::write_message(
+                            &mut output,
+                            &json!({
+                                "jsonrpc": "2.0", "id": msg["id"], "result": reported
+                            }),
+                        )
+                        .unwrap();
+                    }
+                }
+            });
+        });
+        let uri = "file:///tmp/Proofs.lean";
+        proxy.send([
+            json!({"jsonrpc":"2.0","id":1,"method":"initialize","params":{
+                "capabilities":{},"initializationOptions":{"lean4mz":{"proofFoldingOnly":mode}}
+            }}),
+            json!({"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{
+                "uri":uri,"version":1,"languageId":"lean4","text":source
+            }}}),
+            json!({"jsonrpc":"2.0","id":2,"method":"textDocument/foldingRange","params":{"textDocument":{"uri":uri}}}),
+        ]);
+        let reply = proxy.receive_until(|messages| messages.iter().any(|m| m["id"] == 2));
+        let ranges = &reply.iter().find(|msg| msg["id"] == 2).unwrap()["result"];
+        assert_eq!(ranges, &expected);
+    }
+}
+
+#[test]
 fn restarts_only_the_requested_open_document_with_its_unsaved_text() {
     let mut config = Config::new(PathBuf::from("unused.md"));
     config.infoview = false;

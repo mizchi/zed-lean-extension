@@ -2,11 +2,14 @@ import http from 'node:http'
 import { randomBytes } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { WebSocketServer, WebSocket } from 'ws'
+import { SuggestionReview } from './suggestion-review.mjs'
 
 const dist = new URL('./dist/', import.meta.resolve('@leanprover/infoview/package.json'))
 const assets = new Map([
   ['/', new URL('index.html', import.meta.url)],
   ['/client.js', new URL('client.js', import.meta.url)],
+  ['/review', new URL('review.html', import.meta.url)],
+  ['/review.js', new URL('review.js', import.meta.url)],
   ...[
     'index.production.min.js',
     'react.production.min.js',
@@ -25,7 +28,9 @@ export class InteractiveView {
     this.transport = transport
     this.documents = new Map()
     this.clients = new Set()
+    this.reviewClients = new Set()
     this.token = randomBytes(32).toString('hex')
+    this.reviewToken = randomBytes(32).toString('hex')
   }
   broadcast(method, ...args) {
     for (const client of this.clients) client.send(JSON.stringify({ method, args }))
@@ -34,7 +39,10 @@ export class InteractiveView {
     const uri = params?.textDocument?.uri
     if (!uri) return
     if (method === 'textDocument/didOpen')
-      this.documents.set(uri, { version: params.textDocument.version })
+      this.documents.set(uri, {
+        version: params.textDocument.version,
+        reviewId: params.lean4mzReviewId,
+      })
     const doc = this.documents.get(uri)
     if (!doc) return
     if (method === 'textDocument/didChange') {
@@ -100,6 +108,9 @@ export class InteractiveView {
     })
     return this.listening
   }
+  suggestionReviewUrl() {
+    return `http://${this.host}/review#key=${this.reviewToken}`
+  }
   async listen() {
     const server = (this.server = http.createServer(async (req, res) => {
       const asset = assets.get(req.url.split('?', 1)[0])
@@ -127,12 +138,14 @@ export class InteractiveView {
       if (
         req.headers.host !== this.host ||
         req.headers.origin !== 'http://' + this.host ||
-        req.url !== '/session/' + this.token
+        (req.url !== '/session/' + this.token && req.url !== '/review/' + this.reviewToken)
       ) {
         socket.destroy()
         return
       }
-      sockets.handleUpgrade(req, socket, head, (ws) => this.connect(ws))
+      sockets.handleUpgrade(req, socket, head, (ws) =>
+        this.connect(ws, req.url === '/review/' + this.reviewToken),
+      )
     })
     await new Promise((resolve, reject) => {
       server.once('error', reject)
@@ -141,14 +154,16 @@ export class InteractiveView {
     this.host = '127.0.0.1:' + server.address().port
     return 'http://' + this.host + '/#' + this.token
   }
-  connect(ws) {
-    this.clients.add(ws)
+  connect(ws, reviewOnly) {
+    const clients = reviewOnly ? this.reviewClients : this.clients
+    clients.add(ws)
+    const review = reviewOnly ? new SuggestionReview(this.documents, this.transport) : null
     const sessions = new Map()
     const requests = new Map()
     const send = (data) => {
       if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(data))
     }
-    send({
+    if (!reviewOnly) send({
       method: 'ready',
       args: [
         this.init,
@@ -165,7 +180,7 @@ export class InteractiveView {
     ws.on('error', () => ws.terminate())
     ws.on('close', () => {
       clearInterval(keepalive)
-      this.clients.delete(ws)
+      clients.delete(ws)
       for (const controller of requests.values()) controller.abort()
       sessions.clear()
     })
@@ -193,7 +208,9 @@ export class InteractiveView {
       const controller = new AbortController()
       requests.set(id, controller)
       try {
-        const result = await this.invoke(method, args, sessions, controller.signal)
+        const result = review
+          ? await review.invoke(method, args, controller.signal)
+          : await this.invoke(method, args, sessions, controller.signal)
         send({ id, result: result ?? null })
       } catch (error) {
         send({ id, error: { code: error.code ?? -32603, message: error.message, data: error.data } })
@@ -310,6 +327,7 @@ export class InteractiveView {
   }
   close() {
     for (const ws of this.clients) ws.terminate()
+    for (const ws of this.reviewClients) ws.terminate()
     this.server?.close()
   }
 }

@@ -120,6 +120,8 @@ pub struct State {
     pub initialize_request: Option<Initialization>,
     /// Append a file-scoped restart action to these code action responses.
     pub restart_actions: HashMap<RequestId, String>,
+    pub proof_folding_requests: HashMap<RequestId, (String, Arc<Document>)>,
+    pub suggestion_review_url: Option<String>,
     /// Our requests to the server, by id.
     pub pending: HashMap<RequestId, Pending>,
     /// Our requests to the client, whose responses stay inside the proxy.

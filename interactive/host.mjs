@@ -50,6 +50,7 @@ const view = new InteractiveView({
 const command = 'Lean 4: Open Interactive InfoView'
 let initId
 let available = false
+let suggestionReviewAvailable = false
 const input = new rpc.StreamMessageReader(process.stdin)
 input.listen((message) => {
   if (handled(message)) return
@@ -59,6 +60,27 @@ input.listen((message) => {
     available =
       !args.slice(0, args.indexOf('--')).includes('--no-infoview') &&
       !!params.capabilities?.window?.showDocument?.support
+    if (
+      available &&
+      params.capabilities?.workspace?.applyEdit &&
+      params.capabilities?.workspace?.workspaceEdit?.documentChanges
+    ) {
+      void view.open().then(
+        () => {
+          suggestionReviewAvailable = true
+          params.initializationOptions = {
+            ...params.initializationOptions,
+            lean4mz: {
+              ...params.initializationOptions?.lean4mz,
+              suggestionReviewUrl: view.suggestionReviewUrl(),
+            },
+          }
+          return lean.write(message)
+        },
+        () => lean.write(message),
+      )
+      return
+    }
   }
   if (method === 'workspace/executeCommand' && params.command === command) {
     const open = async () => {
@@ -77,6 +99,8 @@ input.listen((message) => {
     )
     return
   }
+  if (suggestionReviewAvailable && method === 'textDocument/didOpen')
+    params.lean4mzReviewId = randomUUID()
   void lean.write(message)
   if (method) view.fromEditor(method, params)
 })

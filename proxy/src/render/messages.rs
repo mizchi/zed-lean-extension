@@ -230,6 +230,12 @@ fn push_message(out: &mut String, diagnostic: &Message<'_>, links: &mut Links<'_
     } else if let Some(plain) = diagnostic.plain {
         push_code(out, &plain.message);
     }
+    if diagnostic.plain.is_some_and(|plain| {
+        plain.message.starts_with("Try this:") || plain.message.starts_with("Try these:")
+    }) && let Some(review) = links.suggestion(start)
+    {
+        out.push_str(&review);
+    }
 }
 
 #[cfg(test)]

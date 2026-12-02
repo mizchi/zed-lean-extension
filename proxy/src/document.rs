@@ -19,6 +19,7 @@ pub struct Document {
     pub text: String,
     pub version: i64,
     pub language_id: String,
+    pub review_id: Option<String>,
     lines: Vec<Line>,
 }
 
@@ -35,6 +36,7 @@ impl Document {
             text,
             version,
             language_id: "lean4".into(),
+            review_id: None,
             lines,
         };
         doc.refresh_context(0, doc.lines.len());
@@ -62,6 +64,14 @@ impl Document {
     pub fn offset(&self, pos: Position) -> usize {
         let range = self.line_range(pos.line);
         range.start + column_offset(&self.text[range], pos.character)
+    }
+
+    pub fn position_at_offset(&self, offset: usize) -> Position {
+        let line = self.lines.partition_point(|line| line.start <= offset) - 1;
+        Position {
+            line: line as u64,
+            character: utf16_len(&self.text[self.lines[line].start..offset]),
+        }
     }
 
     pub fn allows_abbreviation(&self, line: u64, byte: usize) -> bool {
@@ -131,6 +141,11 @@ impl Documents {
         if let Some(language_id) = doc.get("languageId").and_then(Value::as_str) {
             document.language_id = language_id.into();
         }
+        document.review_id = params
+            .get("lean4mzReviewId")
+            .and_then(Value::as_str)
+            .filter(|id| id.len() == 36 && id.bytes().all(|c| c.is_ascii_hexdigit() || c == b'-'))
+            .map(str::to_owned);
         self.docs
             .insert(doc.get("uri")?.as_str()?.to_owned(), Arc::new(document));
         Some(())

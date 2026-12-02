@@ -942,7 +942,7 @@ impl<'a> Worker<'a> {
         // before rendering. Unopened targets use a line-only link, avoiding disk
         // reads and keeping UTF-16 columns from being mistaken for Zed columns.
         let mut buffers = render::SourceBuffers::new();
-        {
+        let suggestion_review_url = {
             let state = self.shared.state();
             for uri in self.target.iter().map(|target| &target.cursor.uri).chain(
                 self.navigation
@@ -957,7 +957,22 @@ impl<'a> Worker<'a> {
                         .or_insert_with(|| document.clone());
                 }
             }
-        }
+            self.target
+                .as_ref()
+                .filter(|target| {
+                    !self.stopped
+                        && buffers
+                            .get(&target.cursor.uri)
+                            .is_some_and(|document| Some(document.version) == target.version)
+                        && self
+                            .diagnostics
+                            .get(&target.cursor.uri)
+                            .is_some_and(|diagnostics| {
+                                target.version.is_some() && diagnostics.version == target.version
+                            })
+                })
+                .and(state.suggestion_review_url.clone())
+        };
         let mut references = Vec::new();
         let text = match &self.target {
             None => render::PLACEHOLDER.to_owned(),
@@ -969,6 +984,7 @@ impl<'a> Worker<'a> {
                     &buffers,
                     self.navigation.definitions(),
                 );
+                links.enable_suggestion_review(suggestion_review_url.as_deref());
                 let text = render::render(
                     &render::View {
                         file: &self.file,

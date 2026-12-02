@@ -25,6 +25,7 @@ struct Input {
     /// Ask Zed to open the infoview file on the next `didOpen`.
     show_infoview: bool,
     automatically_build_dependencies: Option<bool>,
+    proof_folding_only: bool,
 }
 
 pub fn forward(shared: &Shared, input: impl Read) -> io::Result<()> {
@@ -37,6 +38,7 @@ pub fn forward(shared: &Shared, input: impl Read) -> io::Result<()> {
         show_document: false,
         show_infoview: false,
         automatically_build_dependencies: None,
+        proof_folding_only: false,
     };
     while let Some(msg) = framing::read_message(&mut reader)? {
         if let Some(id) = msg.response_id() {
@@ -55,7 +57,7 @@ pub fn forward(shared: &Shared, input: impl Read) -> io::Result<()> {
                 continue;
             }
         }
-        let Some(method) = msg.method().filter(|m| observed(shared, m)) else {
+        let Some(method) = msg.method().filter(|m| observed(shared, &input, m)) else {
             shared.write_server(msg.raw());
             continue;
         };
@@ -129,6 +131,16 @@ pub fn forward(shared: &Shared, input: impl Read) -> io::Result<()> {
                 }
             }
             "textDocument/documentHighlight" => track_cursor(shared, params, "/position"),
+            "textDocument/foldingRange" => {
+                if let (Some(id), Some(uri)) = (msg.request_id(), text_document_uri(params)) {
+                    let mut state = shared.state();
+                    if let Some(document) = state.documents.get(uri).cloned() {
+                        state
+                            .proof_folding_requests
+                            .insert(RequestId::of(id), (uri.to_owned(), document));
+                    }
+                }
+            }
             "textDocument/codeAction" => {
                 // Source actions requested on save need not refer to the cursor.
                 if params.pointer("/context/only").is_none() {
@@ -144,7 +156,11 @@ pub fn forward(shared: &Shared, input: impl Read) -> io::Result<()> {
             "$/cancelRequest" => {
                 if let Some(id) = params.get("id") {
                     let id = RequestId::of(id);
-                    shared.state().restart_actions.remove(&id);
+                    {
+                        let mut state = shared.state();
+                        state.restart_actions.remove(&id);
+                        state.proof_folding_requests.remove(&id);
+                    }
                     hover::cancel(shared, &id);
                 }
             }
@@ -189,7 +205,7 @@ pub fn forward(shared: &Shared, input: impl Read) -> io::Result<()> {
 }
 
 /// Methods inspected by [`forward`]; everything else passes through unparsed.
-fn observed(shared: &Shared, method: &str) -> bool {
+fn observed(shared: &Shared, input: &Input, method: &str) -> bool {
     match method {
         "initialize"
         | "textDocument/didOpen"
@@ -199,6 +215,7 @@ fn observed(shared: &Shared, method: &str) -> bool {
         | "textDocument/codeAction"
         | "$/cancelRequest"
         | "workspace/executeCommand" => true,
+        "textDocument/foldingRange" => input.proof_folding_only,
         "textDocument/hover" => shared.config.goal_hover() || shared.config.abbreviations,
         "textDocument/completion" | "completionItem/resolve" => shared.config.abbreviations,
         _ => false,
@@ -218,9 +235,26 @@ fn on_initialize(shared: &Shared, input: &mut Input, params: &Value) {
     input.completion_snippets =
         capability("/textDocument/completion/completionItem/snippetSupport");
     input.show_document = capability("/window/showDocument/support");
+    shared.state().suggestion_review_url = params
+        .pointer("/initializationOptions/lean4mz/suggestionReviewUrl")
+        .and_then(Value::as_str)
+        .filter(|url| {
+            url.strip_prefix("http://127.0.0.1:")
+                .and_then(|url| url.split_once("/review#key="))
+                .is_some_and(|(port, key)| {
+                    port.parse::<u16>().is_ok()
+                        && key.len() == 64
+                        && key.bytes().all(|c| c.is_ascii_hexdigit())
+                })
+        })
+        .map(str::to_owned);
     input.automatically_build_dependencies = params
         .pointer("/initializationOptions/lean4mz/automaticallyBuildDependencies")
         .and_then(Value::as_bool);
+    input.proof_folding_only = params
+        .pointer("/initializationOptions/lean4mz/proofFoldingOnly")
+        .and_then(Value::as_bool)
+        .unwrap_or(false);
     if shared.config.abbreviations {
         if capability("/workspace/applyEdit") {
             input.abbreviations = Some(Table::load());

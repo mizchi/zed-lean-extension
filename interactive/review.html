@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" href="data:," />
+    <title>Review Lean suggestions</title>
+    <style>
+      :root { color-scheme: light dark; font: 16px/1.5 system-ui, sans-serif; }
+      body { margin: 1rem; background: Canvas; color: CanvasText; }
+      main { max-inline-size: 46rem; margin-inline: auto; }
+      h1 { font-size: 1.4rem; }
+      li + li { margin-block-start: 1.5rem; }
+      pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+      button { font: inherit; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Review Lean suggestions</h1>
+      <p id="status" role="status">Loading suggestions from Lean…</p>
+      <ul id="suggestions"></ul>
+    </main>
+    <script type="module" src="/review.js"></script>
+  </body>
+</html>

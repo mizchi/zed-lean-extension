@@ -58,3 +58,30 @@ Lean 4.36 は、ファイルを開くと変更済みの依存を既定で再ビ�
 ```
 
 設定の変更後は **editor: restart language server** を実行します。開いているファイルの依存を手動で再ビルドするには **Lean 4: Restart File** を使います。自動再ビルドを明示的に有効にするには `true` を指定します。
+
+## 証明本体を折りたたむ
+
+`.zed/settings.json` に次の設定を追加し、言語サーバーを再起動します。
+
+```json
+{
+  "languages": {
+    "Lean 4": {
+      "document_folding_ranges": "on"
+    }
+  },
+  "lsp": {
+    "lean4mz-lsp": {
+      "initialization_options": {
+        "lean4mz": {
+          "proofFoldingOnly": true
+        }
+      }
+    }
+  }
+}
+```
+
+複数行の証明があるファイルで **editor: fold all** を実行すると、定理の文を残して証明本体を畳めます。個別に開くには、行番号横の折りたたみボタンを押すか、定理の行で **editor: unfold lines** を実行します。**editor: unfold all** は手動で畳んだ範囲もすべて開きます。
+
+Lean が証明範囲を返す場合はその範囲を使います。Lean 4.36 では `theorem`、`lemma`、`example` の本体を構文から検出します。証明範囲が一件もないファイルでは、Zed の通常の折りたたみ規則が使われます。[Zed の折りたたみ設定](https://zed.dev/docs/reference/all-settings#lsp-folding-ranges)
