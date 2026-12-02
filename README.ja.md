@@ -68,9 +68,17 @@ Set-Content -Encoding ascii -Path $sample -Value '#eval 6 * 7'
 zed $demo $sample
 ```
 
-Restricted Mode が表示されたら、生成したサンプルフォルダーを信頼して Lean を起動する。初回に OS と CPU に合うランタイムが自動で取得される。生成された `.lake/InfoView.md` に `42` が表示されることを確認する。[左右に並べて試す](#左右に並べて試す)
+Restricted Mode が表示されたら、生成したサンプルフォルダーを信頼して Lean を起動する。初回に OS と CPU に合うランタイムが自動で取得される。
 
-### 本家の Lean 4 拡張と使い分ける
+### 左右に並べて試す
+
+1. `Hello.lean` にフォーカスする。Zed のコマンドパレットで **lsp command selector: toggle** を実行し、**Lean 4: Open InfoView** を選ぶと `.lake/InfoView.md` が開く。
+2. `InfoView.md` を選んだ状態でコマンドパレットを開き直し、**markdown: open preview to the side** を実行する。
+3. 左ペインで `Hello.lean` を選び、右ペインに `42` が表示されることを確認する。`#eval 6 * 7` を `#eval 6 * 8` に変えると、保存前に `48` に更新される。
+
+v0.1.0 ですでに `InfoView.md` が開いている場合は手順2から進める。スクリーンショットの証明ゴールは次のサンプルで確認できる。[Scratch.lean](Scratch.lean)
+
+## 本家の Lean 4 拡張と使い分ける
 
 この拡張の ID は `lean4mz`。Gallery の `lean4` と同じプロファイルにインストールできる。両方を入れた場合は、プロジェクトの `.zed/settings.json` で使いたい言語サーバーを一つ選ぶ。下の設定はこの拡張を選ぶ。本家を使うプロジェクトでは `lean4-lsp` に替える。
 
@@ -81,13 +89,6 @@ Restricted Mode が表示されたら、生成したサンプルフォルダー�
   }
 }
 ```
-
-## 左右に並べて試す
-
-1. `Hello.lean` にフォーカスし、**lsp command selector: toggle → Lean 4: Open InfoView** で `.lake/InfoView.md` を開く。そのタブで **markdown: open preview to the side** を実行する。
-2. 左ペインを `Hello.lean` に戻す。`#eval 6 * 7` を `#eval 6 * 8` に変更すると、保存前に右ペインの結果が `42` から `48` に変わる。スクリーンショットの証明ゴールは次のサンプルで確認できる。[Scratch.lean](Scratch.lean)
-
-ペインを閉じた場合は Lean ファイルで **lsp command selector: toggle → Lean 4: Open InfoView** を実行するか、生成先の `.lake/InfoView.md` を開く。
 
 ## 部分式の型・トレース・ProofWidgets
 

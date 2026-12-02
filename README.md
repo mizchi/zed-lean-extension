@@ -68,9 +68,17 @@ Set-Content -Encoding ascii -Path $sample -Value '#eval 6 * 7'
 zed $demo $sample
 ```
 
-If Zed opens the sample in Restricted Mode, trust the generated sample folder to start Lean. The extension downloads the runtime for your OS and CPU on first use. Look for `42` in the generated `.lake/InfoView.md`. [Open the side-by-side preview](#try-the-side-by-side-preview)
+If Zed opens the sample in Restricted Mode, trust the generated sample folder to start Lean. The extension downloads the runtime for your OS and CPU on first use.
 
-### Use alongside the Gallery extension
+### Try the side-by-side preview
+
+1. Focus `Hello.lean`. In Zed's command palette, run **lsp command selector: toggle**, then choose **Lean 4: Open InfoView**. Zed opens `.lake/InfoView.md`.
+2. With `InfoView.md` focused, open the command palette again and run **markdown: open preview to the side**.
+3. Select `Hello.lean` in the left pane and look for `42` in the right pane. Change `#eval 6 * 7` to `#eval 6 * 8` and watch the result change to `48` before saving.
+
+If v0.1.0 has already opened the `InfoView.md` tab, start at step 2. To see the proof goal shown in the screenshot, open the repository sample. [Scratch.lean](Scratch.lean)
+
+## Use alongside the Gallery extension
 
 The extension ID is `lean4mz`. You can install it in the same Zed profile as `lean4` from the Gallery. If both are installed, pick one language server in your project's `.zed/settings.json`. Use `lean4mz-lsp` for this extension or `lean4-lsp` for the Gallery extension.
 
@@ -81,13 +89,6 @@ The extension ID is `lean4mz`. You can install it in the same Zed profile as `le
   }
 }
 ```
-
-## Try the side-by-side preview
-
-1. Focus `Hello.lean` and run **lsp command selector: toggle → Lean 4: Open InfoView** to open `.lake/InfoView.md`. With that tab focused, run **markdown: open preview to the side**.
-2. Switch the left pane back to `Hello.lean`. Change `#eval 6 * 7` to `#eval 6 * 8` and watch the preview go from `42` to `48` before saving. For the proof shown in the screenshot, use the repository sample. [Scratch.lean](Scratch.lean)
-
-To reopen the pane, focus a Lean file and use **lsp command selector: toggle → Lean 4: Open InfoView** or open `.lake/InfoView.md`.
 
 ## Subexpression types, traces, and ProofWidgets
 
