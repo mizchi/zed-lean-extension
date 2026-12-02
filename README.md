@@ -8,32 +8,49 @@ See the proof goal, local hypotheses, expected type, and `#eval` results beside 
 
 ## Install
 
-Install Zed and elan, then run `lean --version` and `lake --version` from your project directory to verify the toolchain. Install Node.js 24 or later to use the interactive InfoView in your browser. [Lean installation guide](https://lean-lang.org/install/)
+Install Zed, then install Lean with elan. Check that `zed --version` and `lean --version` work in your terminal. To use the interactive browser view, also install Node.js 24 or later. [Lean installation guide](https://lean-lang.org/install/) · [Zed CLI setup](https://zed.dev/docs/reference/cli)
 
-1. Download `lean4mz-extension.tar.gz` from the **Assets** section of the latest GitHub Release. [Latest release](https://github.com/mizchi/zed-lean-extension/releases/latest) · [Download the extension](https://github.com/mizchi/zed-lean-extension/releases/latest/download/lean4mz-extension.tar.gz)
-2. If you previously installed `lean4mz` with **Install Dev Extension**, uninstall that copy before switching to the release build. Quit Zed and run the commands below from the directory containing the downloaded archive.
+## Quick start
+
+Paste the commands for your OS. They download the latest extension, install it in a temporary Zed profile, and open a one-line Lean example. [Latest GitHub Release](https://github.com/mizchi/zed-lean-extension/releases/latest)
 
 **macOS / Linux**
 
 ```sh
-case "$(uname -s)" in
-  Darwin) extensions="$HOME/Library/Application Support/Zed/extensions" ;;
-  Linux)  extensions="${XDG_DATA_HOME:-$HOME/.local/share}/zed/extensions" ;;
-esac
-mkdir -p "$extensions/installed/lean4mz"
-tar -xzf lean4mz-extension.tar.gz -C "$extensions/installed/lean4mz"
+demo=$(mktemp -d)
+mkdir -p "$demo/zed/extensions/installed/lean4mz" "$demo/project"
+curl -fL 'https://github.com/mizchi/zed-lean-extension/releases/latest/download/lean4mz-extension.tar.gz' \
+  -o "$demo/lean4mz-extension.tar.gz"
+tar -xzf "$demo/lean4mz-extension.tar.gz" -C "$demo/zed/extensions/installed/lean4mz"
+printf '%s\n' '#eval 6 * 7' > "$demo/project/Hello.lean"
+ZED_STATELESS=1 zed --foreground --user-data-dir "$demo/zed" "$demo/project" "$demo/project/Hello.lean"
 ```
 
 **Windows (PowerShell)**
 
 ```powershell
-$extensions = Join-Path $env:LOCALAPPDATA 'Zed/extensions'
-$installed = Join-Path $extensions 'installed/lean4mz'
-New-Item -ItemType Directory -Force -Path $installed | Out-Null
-tar.exe -xzf lean4mz-extension.tar.gz -C $installed
+$demo = Join-Path ([System.IO.Path]::GetTempPath()) ([guid]::NewGuid().ToString())
+$profileDir = Join-Path $demo 'zed'
+$installed = Join-Path $profileDir 'extensions/installed/lean4mz'
+$project = Join-Path $demo 'project'
+New-Item -ItemType Directory -Force -Path $installed, $project | Out-Null
+$archive = Join-Path $demo 'lean4mz-extension.tar.gz'
+Invoke-WebRequest 'https://github.com/mizchi/zed-lean-extension/releases/latest/download/lean4mz-extension.tar.gz' -OutFile $archive
+tar.exe -xzf $archive -C $installed
+$sample = Join-Path $project 'Hello.lean'
+Set-Content -Encoding ascii -Path $sample -Value '#eval 6 * 7'
+$previousStateless = $env:ZED_STATELESS
+$env:ZED_STATELESS = '1'
+try {
+    zed --foreground --user-data-dir $profileDir $project $sample
+} finally {
+    $env:ZED_STATELESS = $previousStateless
+}
 ```
 
-3. Reopen Zed and open a `.lean` file. On first use, the extension downloads the runtime for your OS and CPU from the same release. Enter `#eval 6 * 7` and check that `.lake/InfoView.md` shows `42`. [Open the side-by-side preview](#try-the-side-by-side-preview)
+Leave the terminal open while you try the sample. If Zed opens it in Restricted Mode, trust the generated project folder to start Lean. The extension downloads the runtime for your OS and CPU on first use. Look for `42` in the generated `.lake/InfoView.md`. [Open the side-by-side preview](#try-the-side-by-side-preview)
+
+For everyday use, extract `lean4mz-extension.tar.gz` into `installed/lean4mz` under your regular Zed extensions directory while Zed is closed. To switch from a dev install, uninstall that copy first. [Download the extension](https://github.com/mizchi/zed-lean-extension/releases/latest/download/lean4mz-extension.tar.gz) · [Zed installation paths](https://zed.dev/docs/extensions/installing-extensions)
 
 ### Use alongside the Gallery extension
 
@@ -47,33 +64,10 @@ The extension ID is `lean4mz`. You can install it in the same Zed profile as `le
 }
 ```
 
-To migrate a dev install with the old ID, quit Zed and confirm that `installed/lean4` is a symlink to this repository. Rename it to `installed/lean4mz`. Put language server settings for this extension under `lsp.lean4mz-lsp`. Leave `binary.path` unset when using InfoView, since Zed launches a configured `lake` or `lean` binary directly.
-
-## CI and distribution
-
-The build workflow runs on branch pushes, pull requests, and manual dispatch. Zed's official builder packages the extension WASM, Tree-sitter grammar, language settings, and snippets. Each platform job packages the native proxy with the browser dependencies and starts the runtime from the extracted archive. The Linux x64 job also tests the interactive InfoView with Lean and Chromium. [Build workflow](.github/workflows/build.yml)
-
-Push a `v<version>` tag that matches the versions in `extension.toml` and `Cargo.toml` to publish seven archives and `SHA256SUMS` to GitHub Releases after all build and test jobs pass. Run `just package-runtime` with Python 3.11 or later to build a runtime archive for your own platform.
-
-This repository develops and distributes `lean4mz` independently. Listing it in the Zed Gallery requires a submission and review. [Publishing guide](https://zed.dev/docs/extensions/publishing/publishing-guide) · [Publishing prerequisites](https://zed.dev/docs/extensions/publishing/prerequisites)
-
-## Install a development build from source
-
-Install Zed, stable Rust via rustup, just, elan, Node.js 24 or later, and pnpm. Make sure Zed can find `lean`, `lake`, and `node`.
-
-```sh
-git clone https://github.com/mizchi/zed-lean-extension.git
-cd zed-lean-extension
-just build
-```
-
-In Zed's Extensions view, choose **Install Dev Extension** and select this repository's root directory. Zed fetches and compiles the Lean Tree-sitter grammar on the first install. If you move the checkout, rebuild from the new location and reinstall the dev extension.
-
 ## Try the side-by-side preview
 
-1. Open the repository folder in Zed and select the sample file. The extension opens `.lake/InfoView.md` on first use. [Scratch.lean](Scratch.lean)
-2. Select the `InfoView.md` source tab and run **markdown: open preview to the side** from the command palette. Switch the left pane back to `Scratch.lean`. The preview updates automatically once the panes are in place.
-3. Put the cursor at the start of `decide` to see `⊢ triangle 4 = 10`. Change the argument in `#eval triangle 6` to `7` to see the result update from `21` to `28` before saving.
+1. With the sample open in Zed, select the generated `.lake/InfoView.md`. Run **markdown: open preview to the side** from the command palette.
+2. Switch the left pane back to `Hello.lean`. Change `#eval 6 * 7` to `#eval 6 * 8` and watch the preview go from `42` to `48` before saving. For the proof shown in the screenshot, use the repository sample. [Scratch.lean](Scratch.lean)
 
 To reopen the pane, focus a Lean file and use **lsp command selector: toggle → Lean 4: Open InfoView** or open `.lake/InfoView.md`.
 
@@ -90,10 +84,6 @@ Focus a Lean file and use **lsp command selector: toggle → Lean 4: Open Intera
 ![The browser InfoView shows a Nat type popup for n and an expanded trace with a child message](docs/images/interactive-infoview.png)
 
 Open the interactive view in Lean projects you trust, since it runs JavaScript from project widgets in your browser. The InfoView library is served over loopback for local development with Zed and Lean on the same machine. Reopen the browser view with the same command after restarting the language server.
-
-Run `just test`, then open the `tests/browser` project folder in Zed to try the examples. If Zed opens it in Restricted Mode, trust the sample folder to start the Lean language server. [Demo.lean](tests/browser/Demo.lean)
-
-To try a widget with unsaved edits, put the cursor on `#widget counter` and open the interactive InfoView. When the button shows **Count 3**, change `initial := 3` to `initial := 9` on the same line in Zed. The button changes to **Count 9** before you save. Click it to see **Count 10**. [Lean InfoView embedding documentation](https://github.com/leanprover/vscode-lean4/tree/v0.0.244/lean4-infoview)
 
 ## Control the Markdown pane
 
@@ -121,10 +111,8 @@ Proof goals, expected types, diagnostics, go to definition, and Unicode abbrevia
 | Interactive ProofWidgets | The browser executes project widgets. The Markdown pane shows fallback text. |
 | Import and imported-by trees, elan and Lake management UI | Pending. The extension can start the language server for Lake projects. |
 
-## Implementation and tests
+## Contributing
 
-The Zed extension launches the native proxy. It runs `lake serve --` when the project root has a `lakefile.toml` or `lakefile.lean`, and `lean --server` for standalone files. For projects that use Lake dependencies, open the directory with the Lake file and run `lake build` to build the required libraries. [Zed adapter](src/lib.rs) · [Lean proxy](proxy)
-
-`just test` runs the Rust proxy tests, Python integration tests against Lean, and browser tests with Playwright Chromium and ProofWidgets4 v0.0.120. Use Python 3.9 or later for the integration tests. Run `pnpm exec playwright install chromium` to install Chromium for the first test run. The examples and tests use a pinned Lean version. [Integration tests](tests/test_preview.py) · [Lean toolchain](lean-toolchain)
+See the contribution guide to build from source, debug the extension in Zed, or run the tests. [CONTRIBUTING.md](CONTRIBUTING.md)
 
 The proxy, language settings, and snippets were adapted from zed-lean4 at commit `2871cfd`. The project is licensed under Apache-2.0. [Upstream source](https://github.com/blackbird314/zed-lean4/tree/2871cfdae996f934bf1809213e35a788d4d436ee) · [License](LICENSE.txt)

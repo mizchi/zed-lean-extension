@@ -8,32 +8,49 @@ Lean 4 の証明を書きながら、カーソル位置のゴール・仮定・�
 
 ## インストール
 
-Zed と [elan](https://lean-lang.org/install/) をインストールし、プロジェクトのフォルダーで `lean --version` と `lake --version` が通ることを確認する。ブラウザの対話型 InfoView を使う場合は Node.js 24 以降も用意する。
+Zed をインストールし、elan で Lean を入れる。ターミナルで `zed --version` と `lean --version` が通ることを確認する。ブラウザの対話型 InfoView を使う場合は Node.js 24 以降も用意する。[Lean のインストール](https://lean-lang.org/install/) · [Zed CLI の設定](https://zed.dev/docs/reference/cli)
 
-1. GitHub の最新リリースの **Assets** から `lean4mz-extension.tar.gz` をダウンロードする。[最新リリース](https://github.com/mizchi/zed-lean-extension/releases/latest) · [拡張本体をダウンロード](https://github.com/mizchi/zed-lean-extension/releases/latest/download/lean4mz-extension.tar.gz)
-2. すでに `lean4mz` を **Install Dev Extension** で入れている場合は、配布版に切り替える前にその開発版をアンインストールする。Zed を終了し、ダウンロードしたファイルがあるフォルダーで下記のコマンドを実行する。
+## クイックスタート
+
+自分の OS のコマンドを貼り付けて実行する。最新の拡張を一時プロファイルに展開し、1行のサンプルを Zed で開く。[最新の GitHub Release](https://github.com/mizchi/zed-lean-extension/releases/latest)
 
 **macOS / Linux**
 
 ```sh
-case "$(uname -s)" in
-  Darwin) extensions="$HOME/Library/Application Support/Zed/extensions" ;;
-  Linux)  extensions="${XDG_DATA_HOME:-$HOME/.local/share}/zed/extensions" ;;
-esac
-mkdir -p "$extensions/installed/lean4mz"
-tar -xzf lean4mz-extension.tar.gz -C "$extensions/installed/lean4mz"
+demo=$(mktemp -d)
+mkdir -p "$demo/zed/extensions/installed/lean4mz" "$demo/project"
+curl -fL 'https://github.com/mizchi/zed-lean-extension/releases/latest/download/lean4mz-extension.tar.gz' \
+  -o "$demo/lean4mz-extension.tar.gz"
+tar -xzf "$demo/lean4mz-extension.tar.gz" -C "$demo/zed/extensions/installed/lean4mz"
+printf '%s\n' '#eval 6 * 7' > "$demo/project/Hello.lean"
+ZED_STATELESS=1 zed --foreground --user-data-dir "$demo/zed" "$demo/project" "$demo/project/Hello.lean"
 ```
 
 **Windows（PowerShell）**
 
 ```powershell
-$extensions = Join-Path $env:LOCALAPPDATA 'Zed/extensions'
-$installed = Join-Path $extensions 'installed/lean4mz'
-New-Item -ItemType Directory -Force -Path $installed | Out-Null
-tar.exe -xzf lean4mz-extension.tar.gz -C $installed
+$demo = Join-Path ([System.IO.Path]::GetTempPath()) ([guid]::NewGuid().ToString())
+$profileDir = Join-Path $demo 'zed'
+$installed = Join-Path $profileDir 'extensions/installed/lean4mz'
+$project = Join-Path $demo 'project'
+New-Item -ItemType Directory -Force -Path $installed, $project | Out-Null
+$archive = Join-Path $demo 'lean4mz-extension.tar.gz'
+Invoke-WebRequest 'https://github.com/mizchi/zed-lean-extension/releases/latest/download/lean4mz-extension.tar.gz' -OutFile $archive
+tar.exe -xzf $archive -C $installed
+$sample = Join-Path $project 'Hello.lean'
+Set-Content -Encoding ascii -Path $sample -Value '#eval 6 * 7'
+$previousStateless = $env:ZED_STATELESS
+$env:ZED_STATELESS = '1'
+try {
+    zed --foreground --user-data-dir $profileDir $project $sample
+} finally {
+    $env:ZED_STATELESS = $previousStateless
+}
 ```
 
-3. Zed を起動し、`.lean` ファイルを開く。初回は同じリリースから OS と CPU に合うランタイムを自動で取得する。`#eval 6 * 7` と入力し、`.lake/InfoView.md` に `42` が表示されれば導入完了。[左右に並べて試す](#左右に並べて試す)
+サンプルを試している間はターミナルを開いたままにする。Restricted Mode が表示されたら、生成したサンプルフォルダーを信頼して Lean を起動する。初回に OS と CPU に合うランタイムが自動で取得される。生成された `.lake/InfoView.md` に `42` が表示されることを確認する。[左右に並べて試す](#左右に並べて試す)
+
+普段のプロファイルに入れる場合は、Zed を終了して、拡張ディレクトリの `installed/lean4mz` に `lean4mz-extension.tar.gz` を展開する。開発版から切り替える場合は、先に開発版をアンインストールする。[拡張本体をダウンロード](https://github.com/mizchi/zed-lean-extension/releases/latest/download/lean4mz-extension.tar.gz) · [Zed のインストール先](https://zed.dev/docs/extensions/installing-extensions)
 
 ### 本家の Lean 4 拡張と使い分ける
 
@@ -47,33 +64,10 @@ tar.exe -xzf lean4mz-extension.tar.gz -C $installed
 }
 ```
 
-旧 ID の開発版から移行するときは、Zed を終了し、`installed/lean4` がこのリポジトリへの開発用リンクであることを確認して `installed/lean4mz` に改名する。この拡張の言語サーバー設定は `lsp.lean4mz-lsp` に置く。`binary.path` に `lake` や `lean` を指定すると Zed がそれを直接起動するため、InfoView を使う場合は `binary.path` を省略する。
-
-## CI と配布
-
-ブランチへの push、PR、手動実行で、[ワークフロー](.github/workflows/build.yml) が Zed 公式のビルダーで拡張 WASM、Tree-sitter 文法、言語設定、スニペットを一つにまとめる。各 OS・CPU のジョブではネイティブプロキシとブラウザ用依存を別のアーカイブにし、展開後に起動する。Linux x64 では実際の Lean と Chromium で対話操作も検証する。
-
-`extension.toml` と `Cargo.toml` のバージョンに対応する `v<version>` タグを push すると、すべてのビルドとテストの成功後に 7 個のアーカイブと `SHA256SUMS` が GitHub Release に載る。手元の OS 向けのランタイムは `just package-runtime` でも作れる（Python 3.11 以降）。
-
-このリポジトリは `lean4mz` を独立して開発・配布する。Zed の公式 Gallery への掲載は別途レジストリへの申請と審査が必要になる。[公式の公開手順](https://zed.dev/docs/extensions/publishing/publishing-guide)・[登録要件](https://zed.dev/docs/extensions/publishing/prerequisites)
-
-## 開発版をソースから入れる
-
-Zed、rustup の安定版 Rust、just、elan、Node.js 24 以降、pnpm を用意する。Zed の環境から `lean`、`lake`、`node` を起動できるようにする。
-
-```sh
-git clone https://github.com/mizchi/zed-lean-extension.git
-cd zed-lean-extension
-just build
-```
-
-Zed の拡張一覧で **Install Dev Extension** を選び、このリポジトリのルートを指定する。Zed は初回に Lean の Tree-sitter 文法を取得してコンパイルする。チェックアウトを移動したときは、移動先で再ビルドして開発拡張をインストールし直す。
-
 ## 左右に並べて試す
 
-1. このフォルダーを Zed で開き、[Scratch.lean](Scratch.lean) を選ぶ。初回は拡張が `.lake/InfoView.md` を開く。
-2. `InfoView.md` の Markdown ソースを選び、コマンドパレットで **markdown: open preview to the side** を実行する。左ペインを `Scratch.lean` に戻す。左右の配置は手動で、以後のプレビュー更新は自動。
-3. `decide` の先頭にカーソルを置くと `⊢ triangle 4 = 10` が見える。`#eval triangle 6` の引数を `7` に変えると、保存前に評価値が `21` から `28` に変わる。
+1. サンプルを Zed で開いた状態で、生成された `.lake/InfoView.md` を選び、コマンドパレットで **markdown: open preview to the side** を実行する。
+2. 左ペインを `Hello.lean` に戻す。`#eval 6 * 7` を `#eval 6 * 8` に変更すると、保存前に右ペインの結果が `42` から `48` に変わる。スクリーンショットの証明ゴールは次のサンプルで確認できる。[Scratch.lean](Scratch.lean)
 
 ペインを閉じた場合は Lean ファイルで **lsp command selector: toggle → Lean 4: Open InfoView** を実行するか、生成先の `.lake/InfoView.md` を開く。
 
@@ -90,10 +84,6 @@ Lean ファイルにカーソルを置き、コマンドパレットで **lsp co
 ![ブラウザの InfoView で変数 n の型 Nat を表示し、Parent trace を展開して子トレースを表示している](docs/images/interactive-infoview.png)
 
 この画面は信頼する Lean プロジェクトで開く。プロジェクトが提供したウィジェットの JavaScript をブラウザで実行する。InfoView のライブラリはローカル配信され、Zed と Lean を同じマシンで使うローカル開発向けに、接続先をループバックに限定している。Zed の言語サーバーを再起動したら、同じコマンドで開き直す。
-
-実例は [Demo.lean](tests/browser/Demo.lean)。`just test` の実行後、Zed で `tests/browser` をプロジェクトとして開く。Restricted Mode が表示されたら、このサンプルフォルダーを信頼して Lean サーバーを起動する。
-
-未保存の編集への追従を試すには、`#widget counter` の行にカーソルを置き、対話型 InfoView を開く。ボタンに **Count 3** と表示されたら、Zed で同じ行の `initial := 3` を `initial := 9` に書き換える。保存前に **Count 9** に変わり、ボタンをクリックすると **Count 10** になる。[公式 InfoView の埋め込み仕様](https://github.com/leanprover/vscode-lean4/tree/v0.0.244/lean4-infoview)
 
 ## Markdown ペインの表示を切り替える
 
@@ -121,10 +111,8 @@ Lean ソース側にフォーカスを置き、コマンドパレットで **lsp
 | ProofWidgets の対話 UI | ブラウザ版でプロジェクトのウィジェットを実行する。Markdown ペインには代替テキストを表示する。 |
 | モジュールの import / imported-by ツリー、elan・Lake の管理画面 | 未移植。Lake プロジェクトの言語サーバーは起動できる。 |
 
-## 実装とテスト
+## 開発・コントリビュート
 
-[src/lib.rs](src/lib.rs) が Zed とネイティブの [lean-proxy](proxy) を接続する。プロジェクトルートに `lakefile.toml` または `lakefile.lean` がある場合は `lake serve --`、単独ファイルでは `lean --server` を起動する。Lake の依存モジュールを使う場合は Lake ファイルのあるフォルダーを開き、必要なライブラリを先に `lake build` する。
-
-`just test` はプロキシの Rust テストと、実際の Lean を使った [統合テスト](tests/test_preview.py) を実行する。統合テストには Python 3.9 以降を使う。ブラウザの E2E は Playwright の Chromium、Lean、ProofWidgets4 v0.0.120 を使う。初回は `pnpm exec playwright install chromium` で Chromium を用意する。サンプルとテストの Lean バージョンは [lean-toolchain](lean-toolchain) に固定している。
+ソースからのビルド、Zed でのローカルデバッグ、テストの実行はコントリビューションガイドを参照。[CONTRIBUTING.md](CONTRIBUTING.md)
 
 プロキシ、言語設定、スニペットは [zed-lean4 の 2871cfd](https://github.com/blackbird314/zed-lean4/tree/2871cfdae996f934bf1809213e35a788d4d436ee) を取り込んだ。ライセンスは [Apache-2.0](LICENSE.txt)。
