@@ -10,47 +10,63 @@ Lean 4 の証明を書きながら、カーソル位置のゴール・仮定・�
 
 Zed をインストールし、elan で Lean を入れる。ターミナルで `zed --version` と `lean --version` が通ることを確認する。ブラウザの対話型 InfoView を使う場合は Node.js 24 以降も用意する。[Lean のインストール](https://lean-lang.org/install/) · [Zed CLI の設定](https://zed.dev/docs/reference/cli)
 
-## クイックスタート
-
-自分の OS のコマンドを貼り付けて実行する。最新の拡張を一時プロファイルに展開し、1行のサンプルを Zed で開く。[最新の GitHub Release](https://github.com/mizchi/zed-lean-extension/releases/latest)
+すでに `lean4mz` の開発版を入れている場合は、先に Zed の拡張一覧でアンインストールする。Zed を終了し、自分の OS のコマンドを実行して、最新のリリースを普段使う Zed にインストールする。リリース版の更新も同じコマンドで行える。[最新の GitHub Release](https://github.com/mizchi/zed-lean-extension/releases/latest) · [Zed のインストール先](https://zed.dev/docs/extensions/installing-extensions)
 
 **macOS / Linux**
 
 ```sh
-demo=$(mktemp -d)
-mkdir -p "$demo/zed/extensions/installed/lean4mz" "$demo/project"
-curl -fL 'https://github.com/mizchi/zed-lean-extension/releases/latest/download/lean4mz-extension.tar.gz' \
-  -o "$demo/lean4mz-extension.tar.gz"
-tar -xzf "$demo/lean4mz-extension.tar.gz" -C "$demo/zed/extensions/installed/lean4mz"
-printf '%s\n' '#eval 6 * 7' > "$demo/project/Hello.lean"
-ZED_STATELESS=1 zed --foreground --user-data-dir "$demo/zed" "$demo/project" "$demo/project/Hello.lean"
+case "$(uname -s)" in
+  Darwin) extensions="$HOME/Library/Application Support/Zed/extensions" ;;
+  Linux)  extensions="${XDG_DATA_HOME:-$HOME/.local/share}/zed/extensions" ;;
+esac
+installed="$extensions/installed/lean4mz"
+archive="$(mktemp -d)/lean4mz-extension.tar.gz"
+if [ -L "$installed" ]; then
+  printf '%s\n' 'Uninstall the lean4mz dev extension in Zed first.' >&2
+else
+  curl -fL 'https://github.com/mizchi/zed-lean-extension/releases/latest/download/lean4mz-extension.tar.gz' -o "$archive" &&
+    mkdir -p "$installed" &&
+    tar -xzf "$archive" -C "$installed"
+fi
 ```
 
 **Windows（PowerShell）**
 
 ```powershell
-$demo = Join-Path ([System.IO.Path]::GetTempPath()) ([guid]::NewGuid().ToString())
-$profileDir = Join-Path $demo 'zed'
-$installed = Join-Path $profileDir 'extensions/installed/lean4mz'
-$project = Join-Path $demo 'project'
-New-Item -ItemType Directory -Force -Path $installed, $project | Out-Null
-$archive = Join-Path $demo 'lean4mz-extension.tar.gz'
-Invoke-WebRequest 'https://github.com/mizchi/zed-lean-extension/releases/latest/download/lean4mz-extension.tar.gz' -OutFile $archive
-tar.exe -xzf $archive -C $installed
-$sample = Join-Path $project 'Hello.lean'
-Set-Content -Encoding ascii -Path $sample -Value '#eval 6 * 7'
-$previousStateless = $env:ZED_STATELESS
-$env:ZED_STATELESS = '1'
-try {
-    zed --foreground --user-data-dir $profileDir $project $sample
-} finally {
-    $env:ZED_STATELESS = $previousStateless
+$installed = Join-Path $env:LOCALAPPDATA 'Zed/extensions/installed/lean4mz'
+$existing = Get-Item -LiteralPath $installed -ErrorAction SilentlyContinue
+if ($existing -and ($existing.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+    throw 'Uninstall the lean4mz dev extension in Zed first.'
 }
+$archive = Join-Path ([IO.Path]::GetTempPath()) ([guid]::NewGuid().ToString() + '.tar.gz')
+Invoke-WebRequest 'https://github.com/mizchi/zed-lean-extension/releases/latest/download/lean4mz-extension.tar.gz' -UseBasicParsing -OutFile $archive -ErrorAction Stop
+New-Item -ItemType Directory -Force -Path $installed | Out-Null
+tar.exe -xzf $archive -C $installed
 ```
 
-サンプルを試している間はターミナルを開いたままにする。Restricted Mode が表示されたら、生成したサンプルフォルダーを信頼して Lean を起動する。初回に OS と CPU に合うランタイムが自動で取得される。生成された `.lake/InfoView.md` に `42` が表示されることを確認する。[左右に並べて試す](#左右に並べて試す)
+## クイックスタート
 
-普段のプロファイルに入れる場合は、Zed を終了して、拡張ディレクトリの `installed/lean4mz` に `lean4mz-extension.tar.gz` を展開する。開発版から切り替える場合は、先に開発版をアンインストールする。[拡張本体をダウンロード](https://github.com/mizchi/zed-lean-extension/releases/latest/download/lean4mz-extension.tar.gz) · [Zed のインストール先](https://zed.dev/docs/extensions/installing-extensions)
+Zed で Lean プロジェクトを開く。すぐに試すには、ターミナルで1行のサンプルを作って開く。
+
+**macOS / Linux**
+
+```sh
+demo=$(mktemp -d)
+printf '%s\n' '#eval 6 * 7' > "$demo/Hello.lean"
+zed "$demo" "$demo/Hello.lean"
+```
+
+**Windows（PowerShell）**
+
+```powershell
+$demo = Join-Path ([IO.Path]::GetTempPath()) ([guid]::NewGuid().ToString())
+New-Item -ItemType Directory -Path $demo | Out-Null
+$sample = Join-Path $demo 'Hello.lean'
+Set-Content -Encoding ascii -Path $sample -Value '#eval 6 * 7'
+zed $demo $sample
+```
+
+Restricted Mode が表示されたら、生成したサンプルフォルダーを信頼して Lean を起動する。初回に OS と CPU に合うランタイムが自動で取得される。生成された `.lake/InfoView.md` に `42` が表示されることを確認する。[左右に並べて試す](#左右に並べて試す)
 
 ### 本家の Lean 4 拡張と使い分ける
 

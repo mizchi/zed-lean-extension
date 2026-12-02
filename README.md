@@ -10,47 +10,63 @@ See the proof goal, local hypotheses, expected type, and `#eval` results beside 
 
 Install Zed, then install Lean with elan. Check that `zed --version` and `lean --version` work in your terminal. To use the interactive browser view, also install Node.js 24 or later. [Lean installation guide](https://lean-lang.org/install/) · [Zed CLI setup](https://zed.dev/docs/reference/cli)
 
-## Quick start
-
-Paste the commands for your OS. They download the latest extension, install it in a temporary Zed profile, and open a one-line Lean example. [Latest GitHub Release](https://github.com/mizchi/zed-lean-extension/releases/latest)
+If you previously installed `lean4mz` as a dev extension, uninstall that copy in Zed first. Quit Zed, then run the commands for your OS to install the latest release into your regular Zed profile. Use the same commands to update an existing release installation. [Latest GitHub Release](https://github.com/mizchi/zed-lean-extension/releases/latest) · [Zed installation paths](https://zed.dev/docs/extensions/installing-extensions)
 
 **macOS / Linux**
 
 ```sh
-demo=$(mktemp -d)
-mkdir -p "$demo/zed/extensions/installed/lean4mz" "$demo/project"
-curl -fL 'https://github.com/mizchi/zed-lean-extension/releases/latest/download/lean4mz-extension.tar.gz' \
-  -o "$demo/lean4mz-extension.tar.gz"
-tar -xzf "$demo/lean4mz-extension.tar.gz" -C "$demo/zed/extensions/installed/lean4mz"
-printf '%s\n' '#eval 6 * 7' > "$demo/project/Hello.lean"
-ZED_STATELESS=1 zed --foreground --user-data-dir "$demo/zed" "$demo/project" "$demo/project/Hello.lean"
+case "$(uname -s)" in
+  Darwin) extensions="$HOME/Library/Application Support/Zed/extensions" ;;
+  Linux)  extensions="${XDG_DATA_HOME:-$HOME/.local/share}/zed/extensions" ;;
+esac
+installed="$extensions/installed/lean4mz"
+archive="$(mktemp -d)/lean4mz-extension.tar.gz"
+if [ -L "$installed" ]; then
+  printf '%s\n' 'Uninstall the lean4mz dev extension in Zed first.' >&2
+else
+  curl -fL 'https://github.com/mizchi/zed-lean-extension/releases/latest/download/lean4mz-extension.tar.gz' -o "$archive" &&
+    mkdir -p "$installed" &&
+    tar -xzf "$archive" -C "$installed"
+fi
 ```
 
 **Windows (PowerShell)**
 
 ```powershell
-$demo = Join-Path ([System.IO.Path]::GetTempPath()) ([guid]::NewGuid().ToString())
-$profileDir = Join-Path $demo 'zed'
-$installed = Join-Path $profileDir 'extensions/installed/lean4mz'
-$project = Join-Path $demo 'project'
-New-Item -ItemType Directory -Force -Path $installed, $project | Out-Null
-$archive = Join-Path $demo 'lean4mz-extension.tar.gz'
-Invoke-WebRequest 'https://github.com/mizchi/zed-lean-extension/releases/latest/download/lean4mz-extension.tar.gz' -OutFile $archive
-tar.exe -xzf $archive -C $installed
-$sample = Join-Path $project 'Hello.lean'
-Set-Content -Encoding ascii -Path $sample -Value '#eval 6 * 7'
-$previousStateless = $env:ZED_STATELESS
-$env:ZED_STATELESS = '1'
-try {
-    zed --foreground --user-data-dir $profileDir $project $sample
-} finally {
-    $env:ZED_STATELESS = $previousStateless
+$installed = Join-Path $env:LOCALAPPDATA 'Zed/extensions/installed/lean4mz'
+$existing = Get-Item -LiteralPath $installed -ErrorAction SilentlyContinue
+if ($existing -and ($existing.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+    throw 'Uninstall the lean4mz dev extension in Zed first.'
 }
+$archive = Join-Path ([IO.Path]::GetTempPath()) ([guid]::NewGuid().ToString() + '.tar.gz')
+Invoke-WebRequest 'https://github.com/mizchi/zed-lean-extension/releases/latest/download/lean4mz-extension.tar.gz' -UseBasicParsing -OutFile $archive -ErrorAction Stop
+New-Item -ItemType Directory -Force -Path $installed | Out-Null
+tar.exe -xzf $archive -C $installed
 ```
 
-Leave the terminal open while you try the sample. If Zed opens it in Restricted Mode, trust the generated project folder to start Lean. The extension downloads the runtime for your OS and CPU on first use. Look for `42` in the generated `.lake/InfoView.md`. [Open the side-by-side preview](#try-the-side-by-side-preview)
+## Quick start
 
-For everyday use, extract `lean4mz-extension.tar.gz` into `installed/lean4mz` under your regular Zed extensions directory while Zed is closed. To switch from a dev install, uninstall that copy first. [Download the extension](https://github.com/mizchi/zed-lean-extension/releases/latest/download/lean4mz-extension.tar.gz) · [Zed installation paths](https://zed.dev/docs/extensions/installing-extensions)
+Open a Lean project in Zed, or create and open a one-line sample from the terminal.
+
+**macOS / Linux**
+
+```sh
+demo=$(mktemp -d)
+printf '%s\n' '#eval 6 * 7' > "$demo/Hello.lean"
+zed "$demo" "$demo/Hello.lean"
+```
+
+**Windows (PowerShell)**
+
+```powershell
+$demo = Join-Path ([IO.Path]::GetTempPath()) ([guid]::NewGuid().ToString())
+New-Item -ItemType Directory -Path $demo | Out-Null
+$sample = Join-Path $demo 'Hello.lean'
+Set-Content -Encoding ascii -Path $sample -Value '#eval 6 * 7'
+zed $demo $sample
+```
+
+If Zed opens the sample in Restricted Mode, trust the generated sample folder to start Lean. The extension downloads the runtime for your OS and CPU on first use. Look for `42` in the generated `.lake/InfoView.md`. [Open the side-by-side preview](#try-the-side-by-side-preview)
 
 ### Use alongside the Gallery extension
 
