@@ -299,12 +299,14 @@ fn proxies_tracks_cursor_and_writes_goals() {
                 .is_some_and(|id| id.starts_with(OWN_ID_PREFIX))
     }));
 
-    let text = wait_for_file(&goals_file, |t| t.contains("## Goal"));
+    let text = wait_for_file(&goals_file, |t| {
+        t.contains("## Goal") && t.contains("## Expected type")
+    });
     assert!(text.contains("A.lean:4:3"), "{text}");
     assert!(text.contains("x : Nat\n⊢ x = x"), "{text}");
     // The expected type keeps its full local context, so it remains useful
     // even when its target text matches the tactic goal.
-    assert!(text.contains("Expected type"), "{text}");
+    assert!(text.contains("## Expected type"), "{text}");
     let _ = std::fs::remove_dir_all(&dir);
 }
 
