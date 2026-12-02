@@ -29,9 +29,12 @@ class PreviewTest(unittest.TestCase):
         self.check_preview(use_lake=False)
 
     def test_lake_dependency(self):
-        self.check_preview(use_lake=True)
+        self.check_preview(use_lake=True, automatically_build=False)
 
-    def check_preview(self, use_lake):
+    def test_lake_builds_dependencies_on_open(self):
+        self.check_preview(use_lake=True, automatically_build=True)
+
+    def check_preview(self, use_lake, automatically_build=None):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder).resolve()
             (root / "lean-toolchain").write_bytes((ROOT / "lean-toolchain").read_bytes())
@@ -41,7 +44,6 @@ class PreviewTest(unittest.TestCase):
             if use_lake:
                 (root / "lakefile.toml").write_text('name = "preview"\n[[lean_lib]]\nname = "Fixture"\n')
                 (root / "Fixture.lean").write_text("def six := 6\n")
-                subprocess.run(["lake", "build", "Fixture"], cwd=root, check=True, capture_output=True)
             command = ["lake", "serve", "--"] if use_lake else ["lean", "--server"]
             with subprocess.Popen(
                 [PROXY, "--goals-file", preview, "--no-auto-open", "--", *command],
@@ -133,6 +135,7 @@ example : ∀ (_ : Nat), True := by
                     send(id=1, method="initialize", params={
                         "processId": None, "rootUri": root.as_uri(),
                         "capabilities": {"window": {"showDocument": {"support": True}}},
+                        "initializationOptions": {"lean4mz": {"automaticallyBuildDependencies": automatically_build}},
                     })
                     init = wait_for(lambda m: m.get("id") == 1 and "result" in m)
                     commands = init["result"]["capabilities"]["executeCommandProvider"]["commands"]
@@ -141,9 +144,20 @@ example : ∀ (_ : Nat), True := by
                     send(method="textDocument/didOpen", params={"textDocument": {
                         **doc, "languageId": "lean4", "version": 1, "text": body,
                     }})
+                    if automatically_build is False:
+                        wait_for(lambda m: m.get("method") == "textDocument/publishDiagnostics"
+                                 and any("Imports are out of date" in d["message"]
+                                         for d in m["params"]["diagnostics"]))
+                        self.assertFalse((root / ".lake/build/lib/lean/Fixture.olean").exists())
+                        send(id="build-dependencies", method="workspace/executeCommand", params={
+                            "command": "lean4mz.restartFile", "arguments": [doc["uri"]],
+                        })
+                        self.assertIn("result", wait_for(lambda m: m.get("id") == "build-dependencies"))
                     cursor(1, 2, 2)
                     wait_for(lambda m: m.get("id") == 2)
                     wait_for(lambda _: rendered("⊢ p → p", "\n42\n```"))
+                    if use_lake:
+                        self.assertTrue((root / ".lake/build/lib/lean/Fixture.olean").exists())
                     self.assertFalse(opened, "Opening a Lean file should leave InfoView closed")
                     open_infoview = "Lean 4: Open InfoView"
                     self.assertIn(open_infoview, commands)

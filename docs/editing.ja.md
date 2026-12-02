@@ -40,3 +40,21 @@ Zed のインライン診断を有効にすると、ソースの横で結果を�
 ## 単独ファイルと Lake プロジェクトを開く
 
 単独ファイルでは `lean --server` が起動します。`lakefile.toml` または `lakefile.lean` がある場合は、そのファイルがあるフォルダーを Zed で開くと `lake serve --` が使われます。プロジェクト全体をビルドするときは `lake build` を実行します。Lean 拡張を両方入れている場合は、プロジェクト設定で `lean4mz-lsp` を選びます。[言語サーバーの切り替え](../README.ja.md#本家の-lean-4-拡張と使い分ける)
+
+## 依存の自動再ビルドを設定する
+
+Lean 4.36 は、ファイルを開くと変更済みの依存を既定で再ビルドします。Lake プロジェクトで必要なときだけ再ビルドするには、`.zed/settings.json` で `automaticallyBuildDependencies` を `false` にします。
+
+```json
+{
+  "lsp": {
+    "lean4mz-lsp": {
+      "initialization_options": {
+        "lean4mz": { "automaticallyBuildDependencies": false }
+      }
+    }
+  }
+}
+```
+
+設定の変更後は **editor: restart language server** を実行します。開いているファイルの依存を手動で再ビルドするには **Lean 4: Restart File** を使います。自動再ビルドを明示的に有効にするには `true` を指定します。

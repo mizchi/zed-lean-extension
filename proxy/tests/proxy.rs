@@ -969,6 +969,50 @@ fn execute_command(id: Value, command: &str) -> Value {
 }
 
 #[test]
+fn applies_the_dependency_build_setting_only_without_an_explicit_open_mode() {
+    for (setting, explicit, expected) in [
+        (Value::Null, Value::Null, Value::Null),
+        (json!(true), Value::Null, json!("always")),
+        (json!(false), Value::Null, json!("never")),
+        (json!(false), json!("once"), json!("once")),
+    ] {
+        let mut config = Config::new(PathBuf::from("unused.md"));
+        config.infoview = false;
+        let (observed, requests) = mpsc::channel();
+        let mut proxy = Proxy::start_with(config, move |input, _| {
+            thread::spawn(move || {
+                for message in messages(input) {
+                    if observed.send(message).is_err() {
+                        break;
+                    }
+                }
+            });
+        });
+        let text_document = json!({
+            "uri": "file:///tmp/Target.lean", "languageId": "lean4", "version": 1, "text": "import Fixture"
+        });
+        let mut params = json!({"textDocument": text_document});
+        if !explicit.is_null() {
+            params["dependencyBuildMode"] = explicit;
+        }
+        proxy.send([
+            json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {
+                "capabilities": {}, "initializationOptions": {"lean4mz": {"automaticallyBuildDependencies": setting}}
+            }}),
+            json!({"jsonrpc": "2.0", "method": "textDocument/didOpen", "params": params}),
+        ]);
+        assert_eq!(
+            requests.recv_timeout(TIMEOUT).unwrap()["method"],
+            "initialize"
+        );
+        let opened = requests.recv_timeout(TIMEOUT).unwrap();
+        assert_eq!(opened["method"], "textDocument/didOpen");
+        assert_eq!(opened["params"]["textDocument"], text_document);
+        assert_eq!(opened["params"]["dependencyBuildMode"], expected);
+    }
+}
+
+#[test]
 fn restarts_only_the_requested_open_document_with_its_unsaved_text() {
     let mut config = Config::new(PathBuf::from("unused.md"));
     config.infoview = false;

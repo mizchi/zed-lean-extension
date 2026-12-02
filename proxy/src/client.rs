@@ -24,6 +24,7 @@ struct Input {
     show_document: bool,
     /// Ask Zed to open the infoview file on the next `didOpen`.
     show_infoview: bool,
+    automatically_build_dependencies: Option<bool>,
 }
 
 pub fn forward(shared: &Shared, input: impl Read) -> io::Result<()> {
@@ -35,6 +36,7 @@ pub fn forward(shared: &Shared, input: impl Read) -> io::Result<()> {
         completion_snippets: false,
         show_document: false,
         show_infoview: false,
+        automatically_build_dependencies: None,
     };
     while let Some(msg) = framing::read_message(&mut reader)? {
         if let Some(id) = msg.response_id() {
@@ -92,6 +94,14 @@ pub fn forward(shared: &Shared, input: impl Read) -> io::Result<()> {
                 drop(state);
                 if std::mem::take(&mut input.show_infoview) {
                     commands::auto_open_infoview(shared);
+                }
+                if let Some(build) = input.automatically_build_dependencies
+                    && params["dependencyBuildMode"].is_null()
+                {
+                    value["params"]["dependencyBuildMode"] =
+                        json!(if build { "always" } else { "never" });
+                    shared.send_server(&value);
+                    continue;
                 }
             }
             "textDocument/didChange" => {
@@ -208,6 +218,9 @@ fn on_initialize(shared: &Shared, input: &mut Input, params: &Value) {
     input.completion_snippets =
         capability("/textDocument/completion/completionItem/snippetSupport");
     input.show_document = capability("/window/showDocument/support");
+    input.automatically_build_dependencies = params
+        .pointer("/initializationOptions/lean4mz/automaticallyBuildDependencies")
+        .and_then(Value::as_bool);
     if shared.config.abbreviations {
         if capability("/workspace/applyEdit") {
             input.abbreviations = Some(Table::load());
